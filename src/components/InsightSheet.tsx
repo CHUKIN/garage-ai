@@ -1,21 +1,29 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInUp } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import type { Car, Component } from '../model';
 import { formatKm, statusIcon, statusLabel, statusOf } from '../model';
-import { useTheme } from '../theme';
+import { motion, useTheme } from '../theme';
 import { CarIllustration } from './CarIllustration';
+import type { CloseSheet } from './Drawer';
 import { SpendingChart } from './SpendingChart';
 
-const enter = (i: number) => FadeInDown.delay(120 + i * 90).springify().damping(17);
+// Short stagger in the sheet's own direction (up), emphasized-decelerate:
+// the last item lands ~0.6 s after open, while the sheet itself is settling.
+const STAGGER = 50;
+const BASE_DELAY = 80;
+const enter = (i: number) => FadeInUp.duration(300).delay(BASE_DELAY + i * STAGGER).easing(motion.enter);
+// Bars start growing once the chart card (index 3) is on screen.
+const CHART_DELAY = BASE_DELAY + 3 * STAGGER + 200;
 
-type Props = { car: Car; component: Component; insight: string; onDone: () => void; close: () => void };
+type Props = { car: Car; component: Component; insight: string; onDone: () => void; close: CloseSheet };
 
 export function InsightSheet({ car, component, insight, onDone, close }: Props) {
   const { theme } = useTheme();
   const status = statusOf(component.health);
   const color = theme.status[status];
+  const replaced = component.health === 100;
 
   return (
     <View style={styles.wrap}>
@@ -47,30 +55,35 @@ export function InsightSheet({ car, component, insight, onDone, close }: Props) 
             <Text style={[styles.chipText, { color }]}>{statusLabel[status]}</Text>
           </View>
         </View>
-        <CarIllustration componentId={component.id} color={color} />
+        <CarIllustration componentId={component.id} color={color} attention={status !== 'ok'} />
         <Text style={[styles.sub, { color: theme.textSecondary }]}>
           {component.health}% · zostało ok. {formatKm(component.remainingKm)}
         </Text>
       </Animated.View>
 
       <Animated.View entering={enter(3)} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth }]}>
-        <SpendingChart data={car.spending} />
+        <SpendingChart data={car.spending} delay={CHART_DELAY} />
       </Animated.View>
 
       <Animated.View entering={enter(4)} style={{ marginTop: 'auto' }}>
         <Pressable
+          disabled={replaced}
           onPress={() => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             onDone();
-            close();
+            close({ silent: true });
           }}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: replaced }}
           style={({ pressed }) => [
             styles.cta,
-            { backgroundColor: theme.surfaceHigh, transform: [{ scale: pressed ? 0.98 : 1 }] },
+            { backgroundColor: theme.surfaceHigh, opacity: replaced ? 0.55 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
           ]}
         >
           <Ionicons name="checkmark-done" size={18} color={theme.status.ok} />
-          <Text style={[styles.ctaText, { color: theme.text }]}>Oznacz jako wymienione</Text>
+          <Text style={[styles.ctaText, { color: theme.text }]}>
+            {replaced ? 'Wymienione' : 'Oznacz jako wymienione'}
+          </Text>
         </Pressable>
       </Animated.View>
     </View>

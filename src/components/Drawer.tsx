@@ -3,6 +3,7 @@ import { Dimensions, Pressable, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   Extrapolation,
   interpolate,
   useAnimatedReaction,
@@ -16,67 +17,93 @@ import { useTheme } from '../theme';
 
 const SCREEN_H = Dimensions.get('window').height;
 const SHEET_H = Math.min(SCREEN_H * 0.86, 720);
+// The sheet extends this far below the screen, so the open spring's small
+// overshoot never reveals a gap under it.
+const OVERDRAW = 48;
 const DISMISS_DISTANCE = 140;
 const DISMISS_VELOCITY = 900;
 
-// Slightly under-damped open → a soft, physical "landing". Close is clamped, no bounce.
-const OPEN_SPRING = { damping: 20, stiffness: 190, mass: 1 };
+// Under-damped open (ζ ≈ 0.8, ~1.5% overshoot hidden by OVERDRAW) → a soft
+// "landing". Close is clamped, no bounce.
+const OPEN_SPRING = { damping: 22, stiffness: 190, mass: 1 };
 const CLOSE_SPRING = { damping: 26, stiffness: 240, mass: 1, overshootClamping: true };
 
 const hapticOpen = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 const hapticThreshold = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-type Props = { open: boolean; onClose: () => void; children: (close: () => void) => ReactNode };
+export type CloseSheet = (opts?: { velocity?: number; silent?: boolean }) => void;
+type Props = { open: boolean; onClose: () => void; children: (close: CloseSheet) => ReactNode };
 
 export function Drawer({ open, onClose, children }: Props) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(false);
   const y = useSharedValue(SHEET_H);
+  const startY = useSharedValue(0);
+  const dragging = useSharedValue(false);
+  const closing = useSharedValue(false);
 
   // Mount as soon as `open` flips on (derived during render, not in an effect).
   if (open && !mounted) setMounted(true);
 
   useEffect(() => {
     if (!open) return;
+    closing.set(false);
     y.set(SHEET_H);
     y.set(withSpring(0, OPEN_SPRING));
     hapticOpen();
-  }, [open, y]);
+  }, [open, y, closing]);
 
   const finish = () => {
     setMounted(false);
     onClose();
   };
 
-  const close = (velocity = 0) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+  const close: CloseSheet = ({ velocity = 0, silent = false } = {}) => {
+    if (closing.get()) return; // one close per open: no double haptics
+    closing.set(true);
+    // After a Success notification the close stays silent: one action, one haptic.
+    if (!silent) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
     y.set(withSpring(SHEET_H, { ...CLOSE_SPRING, velocity }, (done) => {
       if (done) scheduleOnRN(finish);
     }));
   };
 
   const pan = usePanGesture({
+    onActivate: () => {
+      'worklet';
+      if (closing.value) return;
+      // Catch the sheet where it is, mid-animation included: no jump to the finger.
+      cancelAnimation(y);
+      startY.set(y.value);
+      dragging.set(true);
+    },
     onUpdate: (e) => {
       'worklet';
+      if (!dragging.value) return;
+      const next = startY.value + e.translationY;
       // Rubber-band when pulled up past the top.
-      y.set(e.translationY > 0 ? e.translationY : e.translationY * 0.15);
+      y.set(next > 0 ? next : next * 0.15);
     },
     onDeactivate: (e) => {
       'worklet';
-      if (e.translationY > DISMISS_DISTANCE || e.velocityY > DISMISS_VELOCITY) {
-        scheduleOnRN(close, e.velocityY);
+      if (!dragging.value) return;
+      dragging.set(false);
+      if (y.value > DISMISS_DISTANCE || e.velocityY > DISMISS_VELOCITY) {
+        scheduleOnRN(close, { velocity: e.velocityY });
       } else {
-        y.set(withSpring(0, OPEN_SPRING));
+        // Hand the finger's velocity to the snap-back spring.
+        y.set(withSpring(0, { ...OPEN_SPRING, velocity: e.velocityY }));
       }
     },
   });
 
-  // A light tick when the drag crosses the "let go to close" point.
+  // A light tick when a drag crosses the "let go to close" point. Only while the
+  // finger is down, so programmatic closes don't tick.
   useAnimatedReaction(
     () => y.value > DISMISS_DISTANCE,
     (past, prev) => {
-      if (prev !== null && past !== prev && past) scheduleOnRN(hapticThreshold);
+      if (dragging.value && prev !== null && past !== prev) scheduleOnRN(hapticThreshold);
     },
   );
 
@@ -94,9 +121,16 @@ export function Drawer({ open, onClose, children }: Props) {
       </Animated.View>
       <GestureDetector gesture={pan}>
         <Animated.View
+          accessibilityViewIsModal
           style={[
             styles.sheet,
-            { height: SHEET_H, backgroundColor: theme.bg, borderColor: theme.border, paddingBottom: insets.bottom + 12 },
+            {
+              height: SHEET_H + OVERDRAW,
+              bottom: -OVERDRAW,
+              backgroundColor: theme.bg,
+              borderColor: theme.border,
+              paddingBottom: insets.bottom + 12 + OVERDRAW,
+            },
             sheetStyle,
           ]}
         >
@@ -113,7 +147,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 0,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: StyleSheet.hairlineWidth,

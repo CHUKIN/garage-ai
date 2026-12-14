@@ -6,35 +6,47 @@ A recruitment task built with React Native, Expo SDK 58 and TypeScript. There is
 
 ## Running it
 
-You need Node 20+ and Xcode with an iOS Simulator (or Android Studio with an emulator).
+You need Node 20+ and Xcode with an iOS Simulator. The task asks for iOS or Android, and I tested on iOS: the Simulator and a physical iPhone.
 
 ```bash
 npm install
 npx expo start
 ```
 
-Press `i` for iOS or `a` for Android in the terminal. The app runs in **Expo Go**. Every library it uses (Reanimated, Gesture Handler, SVG, Haptics) ships inside Expo Go, so no development build is needed.
+Press `i` in the terminal to open the app in the iOS Simulator. The app runs in **Expo Go**. Every library it uses (Reanimated, Gesture Handler, SVG, Haptics, SQLite kv-store) ships inside Expo Go, so no development build is needed. To open it on a physical iPhone, scan the QR code with the Expo Go app. Recent Expo Go versions also ask you to sign in to the same Expo account in the CLI (`npx expo login`) and in the app.
 
 Haptics only work on a physical device. The simulator ignores those calls.
 
 ## What the home screen shows, and why
 
-The app opens on an answer to the driver's first question: "Is my car OK, and what should I deal with first?" A large gauge shows the condition of the component that needs attention most. Under it are four mini-gauges for oil, brake pads, battery and tyres. Tapping one re-drives the whole screen: the needle springs to the new value, the status colour changes, and the AI mechanic's comment and the VIN-matched parts list update. The screen links a diagnosis to a concrete action, buying the right part, which I see as the core of a driver-facing Autofixer product. The dark theme takes its cue from a car dashboard. A light theme is available from a toggle in the header.
+The app opens on the answer to a driver's first question: "Is my car OK, and what should I deal with first?" The large gauge starts on the part that needs attention most, and four rings below show oil, brake pads, battery and tyres. Tapping a ring re-drives the whole screen: the gauge, the status chip, the AI mechanic's tip and the parts list matched to the car by VIN. The screen goes from diagnosis to a concrete action, buying the right part, which I see as the core of a driver-facing Autofixer product. Severity is always shown as colour plus an icon and a word, and the header counts the parts that need checking instead of showing an average that could hide one dead battery.
 
 ## Interactions
 
-- **Mini-gauges** select a component, with a `selection` haptic. The big needle ticks haptically every 10 points.
-- **The car name** switches between the two cars in the JSON file, and the whole screen is recomputed from data.
+- **Rings** select a component (`selection` haptic). A plate slides under the chosen ring.
+- **The gauge** animates from its old value to the new one, with a light tick for every 10 points the pointer passes. The arc changes colour exactly when it crosses a status threshold.
+- **The AI bubble** shows the next tip for the part when tapped.
+- **The car name** opens a dropdown with both cars from the JSON file. Each row previews how many parts need checking, and picking a car recomputes the screen.
+- **"Najbliższy serwis"** lists the two parts with the least distance left. Tapping one selects it.
+- **The theme button** cycles system → dark → light. The choice is saved on the device and the theme cross-fades.
 - **"Zapytaj mechanika AI"** opens a bottom drawer with:
   - a random tip of the day, different on every open;
-  - an SVG car illustration with a pulsing dot on the selected component;
-  - a spending bar chart (bars grow in a cascade; tap a bar for its value, with a haptic);
-  - staggered spring entry of each section;
-  - several ways to close it: drag down (rubber band, velocity threshold, a haptic tick when you pass the release point), tap the backdrop, or tap ×;
-  - "Oznacz jako wymienione" (mark as replaced): success haptic, the drawer closes, the needle springs to 100 and the car's overall score goes up.
-- **Sun/moon** switches between the dark and light themes.
+  - an SVG car illustration with the selected part marked (it ripples twice if the part needs attention);
+  - a spending bar chart: bars grow after the card appears, and tapping a bar shows its value with a haptic;
+  - a short staggered entry of each section;
+  - several ways to close it: drag down, tap the backdrop, or tap ×. A drag can catch the sheet mid-animation. It rubber-bands past the top, ticks when you pass the release point, and hands the finger's velocity to the spring;
+  - "Oznacz jako wymienione" (mark as replaced): one success haptic, the drawer closes, the gauge counts up to 100 and the header count drops.
 
 The UI copy is in Polish, because the product is for the Polish market.
+
+## Motion and haptics
+
+I followed Apple HIG (Motion) and Material 3 (easing and duration tokens), with the tokens kept in `theme.ts → motion`:
+
+- **Physical things spring.** The drawer and press feedback use springs. Data never bounces: the gauge, the rings, the chart and the selection plate use ease-out timing (150 / 250 / 450 / 600 ms) and animate from the old value, never from zero.
+- **Motion points, it doesn't decorate.** No endless loops: a critical part ripples twice and then the badge and colour carry the state.
+- **Haptics are one per action.** `selection` for picking, `impact` for opening and closing the drawer and for the release-point tick, `notification(Success)` for "mark as replaced". Closing after Success is silent.
+- **Reduce Motion is respected.** Reanimated 4's `withTiming`, `withSpring`, `withRepeat` and layout animations all default to `ReduceMotion.System`.
 
 ## Status colours
 
@@ -42,26 +54,26 @@ These come from a review of car-owner apps (Tesla, Ford, Volvo, BMW, Toyota, Car
 
 | Status | Dark | Light | Icon |
 |---|---|---|---|
-| OK (`W normie`) | `#2DD4BF` | `#0F766E` | check circle |
-| Service soon (`Wkrótce serwis`) | `#FBBF24` | `#A15C00` | triangle |
-| Needs attention (`Wymaga uwagi`) | `#FF5C7A` | `#C41E3A` | exclamation |
+| OK (`W normie`) | `#4FB3A5` | `#2F7F77` | check circle |
+| Service soon (`Wkrótce serwis`) | `#FBBF24` | `#B45F00` | triangle |
+| Needs attention (`Wymaga uwagi`) | `#FF4D4F` | `#D92D20` | exclamation |
 
-Coral (`#FF7A5C` / `#E0553A`) is kept for brand and interaction only, never for errors. Every status also carries an icon and a word, so it never relies on colour alone (colour-blind users).
+The indigo accent (`#7C8CFF` / `#4F5BD5`) is for brand and interaction only. It sits outside the warm hues, so warm colours only ever mean "needs attention". The OK colour is muted on purpose: healthy parts stay quiet.
 
 ## Structure
 
 ```
-App.tsx                      providers: gestures, safe area, theme
+App.tsx                      providers: gestures, safe area, theme mode (persisted) + cross-fade
 src/HomeScreen.tsx           home screen and state logic
-src/model.ts                 types, status from data, random tips
-src/theme.ts                 colour tokens (dark/light)
+src/model.ts                 types, status from data, service intervals, random tips
+src/theme.ts                 colour tokens (dark/light) and motion tokens
 src/data/garage.json         sample data
 src/components/Gauge.tsx     hero gauge (SVG + Reanimated, count-up, haptic ticks)
 src/components/Drawer.tsx    custom bottom sheet (Gesture Handler 3 + Reanimated 4)
-src/components/...           NodeRing, AiBubble, PartsCarousel, InsightSheet, SpendingChart, CarIllustration
+src/components/...           NodeRing, AiBubble, CarPicker, PartsCarousel, InsightSheet, SpendingChart, CarIllustration
 ```
 
-I wrote the bottom sheet myself instead of using `@gorhom/bottom-sheet`. That gives full control over the spring, the haptic at the dismiss threshold and the staggered content entry, with no risk of incompatibility with Reanimated 4 and Gesture Handler 3.
+I wrote the bottom sheet myself instead of using `@gorhom/bottom-sheet`. That gives full control over the spring, the haptics and the staggered content entry, with no risk of incompatibility with Reanimated 4 and Gesture Handler 3.
 
 ## AI workflow
 
@@ -71,16 +83,18 @@ I used Claude Code (desktop app) for the whole session:
 - three rounds of design variants as inline mockups;
 - competitor UI research by a sub-agent, run in parallel with coding;
 - scaffolding and implementation;
-- verification in the iOS Simulator (screenshots, taps, swipes).
+- verification in the iOS Simulator (screenshots, taps, swipes) and on a physical iPhone;
+- an independent review by a separate agent against Apple HIG Motion, Material 3 motion tokens and the task brief. I then fixed what it found: double haptics on close, the sheet jumping to the finger, unsynchronised pulse loops, and stale README content.
 
-Library docs for Reanimated 4 and Gesture Handler 3 were checked through Context7, because their APIs changed (`usePanGesture`, `onDeactivate`, `.set()`). What I checked and fixed myself: …
+Library docs for Reanimated 4 and Gesture Handler 3 were checked through Context7, because their APIs changed (`usePanGesture`, `onActivate`/`onDeactivate`, `.set()`). What I checked and fixed myself: …
 
 Session export: `docs/ai-session.md`. Development notes and gotchas: `docs/dev-notes.md`.
 
 ## What I'd do next
 
 - Real data from OBD/VIN and a .NET backend; an AI mechanic chat (LLM with tool use over the parts catalogue).
-- Persist the theme and state (`AsyncStorage`), plus a "follow system" theme option.
-- Swipe between cars (a pager) instead of tapping the name.
+- Small screens: make the drawer content scroll on iPhone SE-size devices (today it is sized for 6.1"+ phones).
+- Android pass: a monospace font fallback (`Menlo` is iOS-only) and the hardware back button closing the drawer.
 - Tests: Jest for the status logic in `model.ts`, Maestro e2e for the drawer.
-- Accessibility: respect `reduceMotion`, dynamic type, VoiceOver labels for the gauge.
+- Accessibility: Dynamic Type for the gauge number; Reduce Motion could swap the drawer slide for a cross-fade.
+- A real app icon and splash screen.

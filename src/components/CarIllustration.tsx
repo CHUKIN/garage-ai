@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedProps,
   useSharedValue,
+  withDelay,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
@@ -19,19 +21,25 @@ const hotspots: Record<string, { x: number; y: number }> = {
   tyres: { x: 80, y: 96 },
 };
 
-export function CarIllustration({ componentId, color }: { componentId: string; color: string }) {
+type Props = { componentId: string; color: string; attention: boolean };
+
+export function CarIllustration({ componentId, color, attention }: Props) {
   const { theme } = useTheme();
   const pulse = useSharedValue(0);
   const spot = hotspots[componentId] ?? hotspots.oil;
 
+  // A few slow ripples to point at the part, then a still dot. Healthy parts don't ripple.
   useEffect(() => {
+    cancelAnimation(pulse);
     pulse.set(0);
-    pulse.set(withRepeat(withTiming(1, { duration: 1400, easing: Easing.out(Easing.quad) }), -1));
-  }, [componentId, pulse]);
+    if (attention) {
+      pulse.set(withDelay(400, withRepeat(withTiming(1, { duration: 1600, easing: Easing.out(Easing.quad) }), 2, false)));
+    }
+  }, [componentId, attention, pulse]);
 
   const ringProps = useAnimatedProps(() => ({
     r: 6 + pulse.value * 16,
-    opacity: 1 - pulse.value,
+    opacity: pulse.value === 0 ? 0 : 1 - pulse.value,
   }));
 
   return (

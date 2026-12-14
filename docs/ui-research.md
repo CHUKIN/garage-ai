@@ -16,5 +16,5 @@ This is a short review done by a Claude Code sub-agent from App Store pages, man
 
 1. **Dashboard convention:** green/teal = OK, amber = soon, red = now.
 2. **Never colour alone:** colour always comes with an icon and a word, because red and green are hard to tell apart for colour-blind users.
-3. **Accent stays separate:** the brand accent (coral) is kept apart from the critical colour (crimson), so the CTA never looks like an error.
+3. **Accent stays separate:** the brand accent (coral at the time, indigo since session 2) is kept apart from the critical colour (crimson), so the CTA never looks like an error.
 4. **Theme-aware status colours:** status colours are lighter in the dark theme and darker in the light theme, aiming for contrast of at least 4.5:1.

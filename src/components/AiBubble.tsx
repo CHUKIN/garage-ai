@@ -1,22 +1,26 @@
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../theme';
+import { motion, useTheme } from '../theme';
 
-export function AiBubble({ text }: { text: string }) {
+type Props = { text: string; onNext?: () => void; hint?: string };
+
+// New text fades in over the slot; no exiting animation, so the old and new
+// bubble never stack for a frame and push the content below.
+export function AiBubble({ text, onNext, hint }: Props) {
   const { theme } = useTheme();
   return (
-    <View style={styles.slot}>
+    <Pressable onPress={onNext} disabled={!onNext} accessibilityRole={onNext ? 'button' : 'text'} accessibilityHint={hint} style={styles.slot}>
       <Animated.View
         key={text}
-        entering={FadeIn.duration(200)}
-        exiting={FadeOut.duration(120)}
+        entering={FadeIn.duration(motion.base)}
         style={[styles.bubble, { backgroundColor: theme.bubbleBg }]}
       >
         <Ionicons name="sparkles" size={14} color={theme.accent} style={{ marginTop: 2 }} />
         <Text style={[styles.text, { color: theme.bubbleText }]}>{text}</Text>
+        {onNext && <Ionicons name="refresh" size={13} color={theme.textMuted} style={{ marginTop: 3 }} />}
       </Animated.View>
-    </View>
+    </Pressable>
   );
 }
 

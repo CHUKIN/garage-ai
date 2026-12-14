@@ -1,29 +1,31 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { formatPln } from '../model';
-import { mono, useTheme } from '../theme';
+import { mono, motion, useTheme } from '../theme';
 
 const MAX_H = 96;
 
 type Point = { month: string; value: number };
 
-function Bar({ point, max, index, selected, onPress }: {
-  point: Point; max: number; index: number; selected: boolean; onPress: () => void;
+function Bar({ point, max, index, delay, selected, onPress }: {
+  point: Point; max: number; index: number; delay: number; selected: boolean; onPress: () => void;
 }) {
   const { theme } = useTheme();
   const h = useSharedValue(0);
 
   useEffect(() => {
-    // Grow once from the baseline, ease-out, no bounce.
-    h.set(withDelay(200 + index * 30, withTiming(Math.max(4, (point.value / max) * MAX_H), { duration: 400, easing: Easing.out(Easing.cubic) })));
-  }, [point.value, max, h, index]);
+    // Grow once from the baseline after the card is visible; ease-out, no bounce.
+    h.set(withDelay(delay + index * 40, withTiming(Math.max(4, (point.value / max) * MAX_H), { duration: motion.slow, easing: motion.data })));
+  }, [point.value, max, h, index, delay]);
 
   const style = useAnimatedStyle(() => ({ height: h.value }));
 
   return (
-    <Pressable onPress={onPress} style={styles.col} accessibilityLabel={`${point.month}: ${formatPln(point.value)}`}>
+    <Pressable onPress={onPress} style={styles.col} accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`${point.month}: ${formatPln(point.value)}`}>
       <Text style={[styles.val, mono, { color: selected ? theme.text : 'transparent' }]}>{point.value}</Text>
       <View style={[styles.track, { height: MAX_H }]}>
         <Animated.View
@@ -35,7 +37,7 @@ function Bar({ point, max, index, selected, onPress }: {
   );
 }
 
-export function SpendingChart({ data }: { data: Point[] }) {
+export function SpendingChart({ data, delay = 0 }: { data: Point[]; delay?: number }) {
   const { theme } = useTheme();
   const [sel, setSel] = useState(data.length - 1);
   const max = Math.max(...data.map((d) => d.value), 1);
@@ -45,7 +47,7 @@ export function SpendingChart({ data }: { data: Point[] }) {
     <View>
       <View style={styles.head}>
         <Text style={[styles.title, { color: theme.text }]}>Wydatki na auto</Text>
-        <Text style={[styles.total, mono, { color: theme.textSecondary }]}>{formatPln(total)} / 6 mies.</Text>
+        <Text style={[styles.total, mono, { color: theme.textSecondary }]}>{formatPln(total)} / {data.length} mies.</Text>
       </View>
       <View style={styles.row}>
         {data.map((d, i) => (
@@ -54,6 +56,7 @@ export function SpendingChart({ data }: { data: Point[] }) {
             point={d}
             max={max}
             index={i}
+            delay={delay}
             selected={i === sel}
             onPress={() => {
               Haptics.selectionAsync();

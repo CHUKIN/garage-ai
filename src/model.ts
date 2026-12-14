@@ -50,6 +50,14 @@ export function mostUrgent(components: Component[]): Component {
   return components.reduce((a, b) => (b.health < a.health ? b : a));
 }
 
+/** Typical distance between replacements, used after "mark as replaced". */
+export const serviceIntervalKm: Record<string, number> = {
+  oil: 15000,
+  brakes: 40000,
+  battery: 80000,
+  tyres: 45000,
+};
+
 export function overallScore(components: Component[]): number {
   return Math.round(components.reduce((s, c) => s + c.health, 0) / components.length);
 }

@@ -1,16 +1,16 @@
 import { useEffect } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, TextInputProps, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import Animated, {
   useAnimatedProps,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
-  cancelAnimation,
-  Easing,
-  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Line, Path } from 'react-native-svg';
-import { mono, useTheme } from '../theme';
+import { mono, motion, Status, useTheme } from '../theme';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
@@ -43,35 +43,38 @@ const ticks = Array.from({ length: 11 }, (_, i) => {
   };
 });
 
-type Props = { value: number; color: string; critical?: boolean };
+type Props = { value: number; colors: Record<Status, string>; label: string };
 
-export function Gauge({ value, color, critical = false }: Props) {
+const tick = () => Haptics.selectionAsync();
+
+export function Gauge({ value, colors, label }: Props) {
   const { theme } = useTheme();
   const progress = useSharedValue(0);
-  const glow = useSharedValue(0);
-
-  useEffect(() => {
-    if (critical) {
-      glow.set(withRepeat(withTiming(1, { duration: 1100 }), -1, true));
-    } else {
-      cancelAnimation(glow);
-      glow.set(withTiming(0, { duration: 200 }));
-    }
-  }, [critical, glow]);
 
   useEffect(() => {
     // Ease-out, no overshoot: the value is data, not a physical object.
-    progress.set(withTiming(value / 100, { duration: 480, easing: Easing.out(Easing.cubic) }));
+    progress.set(withTiming(value / 100, { duration: motion.gauge, easing: motion.data }));
   }, [value, progress]);
 
-  const arcProps = useAnimatedProps(() => ({
-    strokeDashoffset: ARC * (1 - Math.min(Math.max(progress.value, 0), 1)),
-  }));
+  // A detent-like tick for every 10 points the pointer passes, on load and on
+  // every change. Fewer ticks near the end because the easing slows down.
+  useAnimatedReaction(
+    () => Math.floor(Math.min(Math.max(progress.value, 0), 1) * 10 + 0.0001),
+    (step, prev) => {
+      if (prev !== null && step !== prev) scheduleOnRN(tick);
+    },
+  );
 
-  const glowProps = useAnimatedProps(() => ({
-    strokeDashoffset: ARC * (1 - Math.min(Math.max(progress.value, 0), 1)),
-    strokeOpacity: glow.value * 0.35,
-  }));
+  // The arc changes colour exactly when the pointer crosses a status threshold
+  // (same cut-offs as statusOf), so colour and number never disagree.
+  const arcProps = useAnimatedProps(() => {
+    const p = Math.min(Math.max(progress.value, 0), 1);
+    const pct = Math.round(p * 100);
+    return {
+      strokeDashoffset: ARC * (1 - p),
+      stroke: pct >= 50 ? colors.ok : pct >= 25 ? colors.warn : colors.critical,
+    };
+  });
 
   const needleStyle = useAnimatedStyle(() => ({
     transform: [
@@ -83,25 +86,21 @@ export function Gauge({ value, color, critical = false }: Props) {
 
   const textProps = useAnimatedProps(() => {
     const t = `${Math.round(Math.min(Math.max(progress.value, 0), 1) * 100)}`;
-    return { text: t, defaultValue: t } as any;
+    return { text: t, defaultValue: t } as Partial<TextInputProps>;
   });
 
   return (
-    <View style={{ width: W, height: H, alignSelf: 'center' }}>
+    <View
+      style={{ width: W, height: H, alignSelf: 'center' }}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: value }}
+    >
       <Svg width={W} height={H}>
         <Path d={arcPath} stroke={theme.track} strokeWidth={STROKE} fill="none" strokeLinecap="round" />
         <AnimatedPath
           d={arcPath}
-          stroke={color}
-          strokeWidth={STROKE + 12}
-          fill="none"
-          strokeLinecap="round"
-          strokeDasharray={`${ARC} ${ARC}`}
-          animatedProps={glowProps}
-        />
-        <AnimatedPath
-          d={arcPath}
-          stroke={color}
           strokeWidth={STROKE}
           fill="none"
           strokeLinecap="round"

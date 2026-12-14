@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Car, formatKm, mostUrgent, overallScore, statusOf } from '../model';
-import { mono, useTheme } from '../theme';
+import { mono, motion, useTheme } from '../theme';
 
 type Props = {
   cars: Car[];
@@ -17,14 +17,19 @@ type Props = {
 export function CarPicker({ cars, current, top, onPick, onClose }: Props) {
   const { theme } = useTheme();
   return (
-    <View style={StyleSheet.absoluteFill}>
-      <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(140)} style={StyleSheet.absoluteFill}>
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: theme.backdrop }]} onPress={onClose} />
-      </Animated.View>
-      <Animated.View
-        // Like iOS menus: a short fade, no bounce, rows arrive together.
-        entering={FadeIn.duration(160)}
-        exiting={FadeOut.duration(120)}
+    // The root is the animated layer: a removed parent wouldn't play its
+    // children's exiting animations. Like iOS menus: a short fade, no bounce.
+    <Animated.View
+      entering={FadeIn.duration(motion.fast)}
+      exiting={FadeOut.duration(motion.fast).easing(motion.exit)}
+      style={StyleSheet.absoluteFill}
+    >
+      <Pressable
+        style={[StyleSheet.absoluteFill, { backgroundColor: theme.backdrop }]}
+        onPress={onClose}
+        accessibilityLabel="Zamknij listę aut"
+      />
+      <View
         style={[
           styles.menu,
           { top, backgroundColor: theme.surface, borderColor: theme.border },
@@ -82,8 +87,8 @@ export function CarPicker({ cars, current, top, onPick, onClose }: Props) {
           <Text style={[styles.name, { color: theme.textSecondary, flex: 1 }]}>Dodaj auto</Text>
           <Text style={[styles.sub, { color: theme.textMuted }]}>wkrótce</Text>
         </View>
-      </Animated.View>
-    </View>
+      </View>
+    </Animated.View>
   );
 }
 

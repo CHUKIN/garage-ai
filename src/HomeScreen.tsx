@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AiBubble } from './components/AiBubble';
@@ -16,13 +16,13 @@ import {
   formatKm,
   insights,
   mostUrgent,
-  overallScore,
   pickRandom,
+  serviceIntervalKm,
   statusIcon,
   statusLabel,
   statusOf,
 } from './model';
-import { mono, ThemeMode, useTheme } from './theme';
+import { mono, motion, ThemeMode, useTheme } from './theme';
 
 const MODE_ICON: Record<ThemeMode, keyof typeof Ionicons.glyphMap> = {
   system: 'contrast-outline',
@@ -38,23 +38,27 @@ export function HomeScreen() {
   const [carIndex, setCarIndex] = useState(0);
   // Local overrides: "marked as replaced" resets a component to 100%.
   const [serviced, setServiced] = useState<Record<string, number>>({});
-  const baseCar = cars[carIndex];
-  const car = useMemo(
-    () => ({
-      ...baseCar,
-      components: baseCar.components.map((c) => {
-        const h = serviced[`${baseCar.id}:${c.id}`];
-        return h === undefined ? c : { ...c, health: h, remainingKm: 15000 };
-      }),
-    }),
-    [baseCar, serviced],
+  // Every car with local overrides applied, so the header, the picker and the
+  // drawer all see the same numbers.
+  const fleet = useMemo(
+    () =>
+      cars.map((car) => ({
+        ...car,
+        components: car.components.map((c) => {
+          const h = serviced[`${car.id}:${c.id}`];
+          return h === undefined ? c : { ...c, health: h, remainingKm: serviceIntervalKm[c.id] ?? 15000 };
+        }),
+      })),
+    [serviced],
   );
+  const car = fleet[carIndex];
 
   // Open on whatever needs attention first.
   const [selectedId, setSelectedId] = useState(() => mostUrgent(cars[0].components).id);
   const selected = car.components.find((c) => c.id === selectedId) ?? car.components[0];
   const status = statusOf(selected.health);
-  const score = overallScore(car.components);
+  const worst = statusOf(mostUrgent(car.components).health);
+  const issues = car.components.filter((c) => statusOf(c.health) !== 'ok').length;
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [insight, setInsight] = useState(insights[0]);
@@ -62,12 +66,14 @@ export function HomeScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const chevron = useSharedValue(0);
   useEffect(() => {
-    chevron.set(withTiming(pickerOpen ? 1 : 0, { duration: 180, easing: Easing.out(Easing.cubic) }));
+    chevron.set(withTiming(pickerOpen ? 1 : 0, { duration: motion.fast, easing: motion.data }));
   }, [pickerOpen, chevron]);
   const chevronStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${chevron.value * 180}deg` }] }));
 
+  // Haptic on open only; closing (tap outside, chevron, pick) stays quiet
+  // except for the selection tick when a different car is picked.
   const togglePicker = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (!pickerOpen) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setPickerOpen((o) => !o);
   };
 
@@ -77,6 +83,7 @@ export function HomeScreen() {
     Haptics.selectionAsync();
     setCarIndex(next);
     setSelectedId(mostUrgent(cars[next].components).id);
+    setTipIndex(0);
   };
 
   // Selection plate slides under the chosen ring (rings are equal-width columns).
@@ -85,7 +92,7 @@ export function HomeScreen() {
   const plateX = useSharedValue(0);
   const colW = ringsW / Math.max(1, car.components.length);
   useEffect(() => {
-    plateX.set(withTiming(selIndex * colW, { duration: 260, easing: Easing.out(Easing.cubic) }));
+    plateX.set(withTiming(selIndex * colW, { duration: motion.base, easing: motion.data }));
   }, [selIndex, colW, plateX]);
   const plateStyle = useAnimatedStyle(() => ({ transform: [{ translateX: plateX.value }] }));
 
@@ -96,6 +103,18 @@ export function HomeScreen() {
     if (id === selectedId) return;
     Haptics.selectionAsync();
     setSelectedId(id);
+    setTipIndex(0);
+  };
+
+  // The bubble cycles through the component's tips on tap.
+  const [tipIndex, setTipIndex] = useState(0);
+  const justReplaced = selected.health === 100;
+  const tip = justReplaced
+    ? `Świetnie! Zapisałem wymianę — przypomnę o kolejnej za ok. ${formatKm(selected.remainingKm)}.`
+    : selected.tips[tipIndex % selected.tips.length];
+  const nextTip = () => {
+    Haptics.selectionAsync();
+    setTipIndex((i) => i + 1);
   };
 
   const openDrawer = () => {
@@ -116,7 +135,7 @@ export function HomeScreen() {
         {/* Header: car switcher, overall score, theme toggle */}
         <View style={styles.header}>
           <Pressable onPress={togglePicker} hitSlop={8} style={styles.carSwitch} accessibilityLabel="Wybierz auto">
-            <Animated.Text key={car.id} entering={FadeIn.duration(250)} style={[styles.carName, { color: theme.text }]}>
+            <Animated.Text key={car.id} entering={FadeIn.duration(motion.base)} style={[styles.carName, { color: theme.text }]}>
               {car.model}
             </Animated.Text>
             <Animated.View style={chevronStyle}>
@@ -125,13 +144,16 @@ export function HomeScreen() {
           </Pressable>
           <View style={styles.headerRight}>
             <View style={[styles.scorePill, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <Ionicons name="pulse" size={13} color={theme.status[statusOf(mostUrgent(car.components).health)]} />
-              <Text style={[styles.scoreLabel, { color: theme.textMuted }]}>stan</Text>
-              <Text style={[styles.scoreText, mono, { color: theme.text }]}>{score}</Text>
+              {/* Counts parts that need attention instead of an average score:
+                  "stan 53" next to a red icon read as a contradiction. */}
+              <Ionicons name={statusIcon[worst]} size={14} color={theme.status[worst]} />
+              <Text style={[styles.scoreText, { color: issues ? theme.status[worst] : theme.textSecondary }]}>
+                {issues ? `${issues} do sprawdzenia` : 'Wszystko OK'}
+              </Text>
             </View>
             <Pressable
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+                Haptics.selectionAsync();
                 cycle();
               }}
               hitSlop={10}
@@ -151,8 +173,12 @@ export function HomeScreen() {
 
         {/* Hero gauge for the selected component */}
         <View style={styles.gaugeBlock}>
-          <Gauge value={selected.health} color={theme.status[status]} critical={status === 'critical'} />
-          <Animated.View key={`${car.id}-${selected.id}-${status}`} entering={FadeIn.duration(180)} style={styles.gaugeLabel}>
+          <Gauge
+            value={selected.health}
+            colors={theme.status}
+            label={`${selected.name}: ${selected.health}%, ${statusLabel[status]}, zostało ${formatKm(selected.remainingKm)}`}
+          />
+          <Animated.View key={`${car.id}-${selected.id}-${status}`} entering={FadeIn.duration(motion.fast)} style={styles.gaugeLabel}>
             <Text style={[styles.compName, { color: theme.text }]}>{selected.name}</Text>
             <View style={[styles.chip, { backgroundColor: theme.statusBg[status] }]}>
               <Ionicons name={statusIcon[status]} size={13} color={theme.status[status]} />
@@ -182,7 +208,11 @@ export function HomeScreen() {
           ))}
         </View>
 
-        <AiBubble text={selected.health === 100 ? 'Świetnie! Zapisałem wymianę — przypomnę o kolejnej za ok. 15 000 km.' : selected.tips[0]} />
+        <AiBubble
+          text={tip}
+          onNext={justReplaced || selected.tips.length < 2 ? undefined : nextTip}
+          hint="Pokaż kolejną wskazówkę"
+        />
 
         <Text style={[styles.section, { color: theme.textMuted }]}>Pasuje do Twojego auta</Text>
         <PartsCarousel parts={selected.parts} groupKey={`${car.id}-${selected.id}`} />
@@ -195,6 +225,8 @@ export function HomeScreen() {
               <Pressable
                 key={`${car.id}-${c.id}`}
                 onPress={() => selectComponent(c.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`${c.name}, ${statusLabel[st]}, za ${formatKm(c.remainingKm)}`}
                 style={[styles.serviceRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
               >
                 <Ionicons name={statusIcon[st]} size={18} color={theme.status[st]} />
@@ -223,7 +255,7 @@ export function HomeScreen() {
 
       {pickerOpen && (
         <CarPicker
-          cars={cars}
+          cars={fleet}
           current={carIndex}
           top={insets.top + 54}
           onPick={pickCar}
@@ -249,8 +281,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 34,
     borderRadius: 17, borderWidth: StyleSheet.hairlineWidth,
   },
-  scoreLabel: { fontSize: 12 },
-  scoreText: { fontSize: 14, fontWeight: '600' },
+  scoreText: { fontSize: 13, fontWeight: '600' },
   card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14 },
   serviceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13 },
   serviceName: { flex: 1, fontSize: 15 },

@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import { Easing } from 'react-native-reanimated';
 
 export type Status = 'ok' | 'warn' | 'critical';
 export type ThemeMode = 'system' | 'dark' | 'light';
@@ -72,3 +73,16 @@ export const ThemeContext = createContext<{ theme: Theme; mode: ThemeMode; cycle
 export const useTheme = () => useContext(ThemeContext);
 
 export const mono = { fontFamily: 'Menlo', fontVariant: ['tabular-nums' as const] };
+
+// Motion tokens, after Material 3 (duration short4 / medium1 / long1 and the
+// emphasized easing pair). Data moves with `data` (ease-out, no overshoot);
+// only physical things (drawer, press) use springs.
+export const motion = {
+  fast: 150,
+  base: 250,
+  slow: 450,
+  gauge: 600,
+  enter: Easing.bezier(0.05, 0.7, 0.1, 1),
+  exit: Easing.bezier(0.3, 0, 0.8, 0.15),
+  data: Easing.out(Easing.cubic),
+};

@@ -96,3 +96,30 @@ These notes are for future sessions, human or AI. They record what was built, th
 - Chart bars grow once with ease-out, 400 ms, with a 30 ms stagger.
 - Reanimated's default `reduceMotion: ReduceMotion.System` already respects the iOS "Reduce Motion" setting.
 - Car picker: a 160 ms `FadeIn` with no zoom or spring, and rows arrive together, like iOS menus. The chevron rotates with timing, not a spring.
+
+## Session 3 (2026-12-14): fixes from the independent review
+
+A separate agent reviewed the app against Apple HIG Motion, Material 3 motion tokens and the brief. What changed:
+
+- **Drawer.**
+  - The threshold tick fires only while a finger drags (`dragging` shared value). Programmatic closes passed y > 140 and ticked: × and the backdrop gave two haptics, "mark as replaced" gave three.
+  - `close({ velocity, silent })` runs once per open (`closing` guard). After the Success haptic it stays silent.
+  - `onActivate` cancels the running spring and stores `startY`, so grabbing the sheet mid-animation no longer jumps it to the finger. The snap-back spring gets the finger's velocity.
+  - The sheet is drawn 48 px below the screen (`OVERDRAW`), so the open spring's ~1.5% overshoot never shows a gap.
+- **Motion tokens** in `theme.ts → motion`: fast 150, base 250, slow 450, gauge 600 ms, plus M3 emphasized enter/exit curves and an ease-out `data` curve. Drawer sections use `FadeInUp` 300 ms with a 50 ms stagger, moving in the sheet's direction. Chart bars start after their card appears.
+- **Gauge.**
+  - A `selection` haptic ticks for every 10 points the pointer passes (re-added at the user's request).
+  - The arc colour is computed in the worklet from the animated value, so it changes exactly at the 25/50 thresholds.
+  - The critical glow is gone: it formed a red blob at low values and was a third unsynchronised loop.
+- **Pulses.** A critical ring ripples twice (1.8 s each) and then stops. Warn and critical rings carry a status-icon badge. The drawer illustration ripples twice only when the part isn't ok.
+- **Header** shows "N do sprawdzenia" / "Wszystko OK" with the worst status icon instead of "stan 53" next to a red icon.
+- **Data consistency.** Overrides apply to the whole fleet, so the car picker shows the same counts after "mark as replaced". `serviceIntervalKm` replaces the hard-coded 15 000 km. The CTA is disabled once a part is at 100.
+- **Small fixes.**
+  - The AI bubble cycles through the part's tips on tap, so `tips[1]` is used. Its exiting animation is removed, so two bubbles never stack.
+  - The theme cycle skips a step that wouldn't change the screen.
+  - The car picker root is the animated layer, so its exit fade actually plays.
+  - Haptics are aligned: no Rigid, and the picker gives a haptic on open only.
+  - Chart total reads `/ {data.length} mies.`
+- **Accessibility.** The gauge is a labelled `progressbar`. Rings, service rows and bars have roles and selected state. The sheet has `accessibilityViewIsModal`.
+- `expo-image` removed: it was unused.
+- Known and left: the drawer doesn't scroll on iPhone SE-size screens; there is no Android pass (Menlo, BackHandler). Both are listed in the README.
