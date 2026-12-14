@@ -1,17 +1,14 @@
 import { useEffect } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import Animated, {
   useAnimatedProps,
-  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   cancelAnimation,
+  Easing,
   withRepeat,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Line, Path } from 'react-native-svg';
 import { mono, useTheme } from '../theme';
 
@@ -46,8 +43,6 @@ const ticks = Array.from({ length: 11 }, (_, i) => {
   };
 });
 
-const tick = () => Haptics.selectionAsync();
-
 type Props = { value: number; color: string; critical?: boolean };
 
 export function Gauge({ value, color, critical = false }: Props) {
@@ -65,17 +60,9 @@ export function Gauge({ value, color, critical = false }: Props) {
   }, [critical, glow]);
 
   useEffect(() => {
-    // Under-damped spring: the needle overshoots slightly, like a real instrument.
-    progress.set(withSpring(value / 100, { damping: 14, stiffness: 90, mass: 1 }));
+    // Ease-out, no overshoot: the value is data, not a physical object.
+    progress.set(withTiming(value / 100, { duration: 480, easing: Easing.out(Easing.cubic) }));
   }, [value, progress]);
-
-  // Haptic tick every 10 points the needle passes.
-  useAnimatedReaction(
-    () => Math.round(Math.min(Math.max(progress.value, 0), 1) * 10),
-    (cur, prev) => {
-      if (prev !== null && cur !== prev) scheduleOnRN(tick);
-    },
-  );
 
   const arcProps = useAnimatedProps(() => ({
     strokeDashoffset: ARC * (1 - Math.min(Math.max(progress.value, 0), 1)),

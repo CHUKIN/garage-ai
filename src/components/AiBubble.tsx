@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
 
@@ -9,7 +9,7 @@ export function AiBubble({ text }: { text: string }) {
     <View style={styles.slot}>
       <Animated.View
         key={text}
-        entering={FadeInDown.springify().damping(16)}
+        entering={FadeIn.duration(200)}
         exiting={FadeOut.duration(120)}
         style={[styles.bubble, { backgroundColor: theme.bubbleBg }]}
       >

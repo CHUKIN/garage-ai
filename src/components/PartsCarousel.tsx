@@ -1,5 +1,5 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInRight } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import type { Part } from '../model';
 import { formatPln } from '../model';
@@ -12,7 +12,7 @@ export function PartsCarousel({ parts, groupKey }: { parts: Part[]; groupKey: st
       {parts.map((p, i) => (
         <Animated.View
           key={`${groupKey}-${p.name}`}
-          entering={FadeInRight.delay(i * 70).springify().damping(18)}
+          entering={FadeIn.duration(200).delay(i * 40)}
           style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
         >
           <Text style={[styles.brand, { color: theme.textMuted }]}>{p.brand}</Text>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { formatPln } from '../model';
 import { mono, useTheme } from '../theme';
 
@@ -16,7 +16,8 @@ function Bar({ point, max, index, selected, onPress }: {
   const h = useSharedValue(0);
 
   useEffect(() => {
-    h.set(withDelay(250 + index * 60, withSpring(Math.max(4, (point.value / max) * MAX_H), { damping: 14 })));
+    // Grow once from the baseline, ease-out, no bounce.
+    h.set(withDelay(200 + index * 30, withTiming(Math.max(4, (point.value / max) * MAX_H), { duration: 400, easing: Easing.out(Easing.cubic) })));
   }, [point.value, max, h, index]);
 
   const style = useAnimatedStyle(() => ({ height: h.value }));

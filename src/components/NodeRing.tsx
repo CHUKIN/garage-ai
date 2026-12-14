@@ -5,6 +5,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   cancelAnimation,
+  Easing,
   withRepeat,
   withSpring,
   withTiming,
@@ -39,11 +40,12 @@ export function NodeRing({ label, health, selected, onPress }: Props) {
   }, [status, pulse]);
 
   useEffect(() => {
-    p.set(withTiming(health / 100, { duration: 700 }));
+    // Morph from the previous value, no overshoot: data shouldn't bounce.
+    p.set(withTiming(health / 100, { duration: 450, easing: Easing.out(Easing.cubic) }));
   }, [health, p]);
 
   useEffect(() => {
-    s.set(withSpring(selected ? 1.08 : 1, { damping: 12, stiffness: 220 }));
+    s.set(withSpring(1, { damping: 20, stiffness: 260 }));
   }, [selected, s]);
 
   const ringProps = useAnimatedProps(() => ({ strokeDashoffset: C * (1 - p.value) }));
@@ -57,7 +59,7 @@ export function NodeRing({ label, health, selected, onPress }: Props) {
     <Pressable
       onPress={onPress}
       onPressIn={() => s.set(withSpring(0.92, { damping: 15, stiffness: 300 }))}
-      onPressOut={() => s.set(withSpring(selected ? 1.08 : 1, { damping: 12, stiffness: 220 }))}
+      onPressOut={() => s.set(withSpring(1, { damping: 20, stiffness: 260 }))}
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${health}%`}
       style={styles.wrap}
@@ -67,7 +69,7 @@ export function NodeRing({ label, health, selected, onPress }: Props) {
         <View
           style={[
             styles.halo,
-            { borderColor: selected ? theme.accent : 'transparent' },
+            { borderColor: 'transparent' },
           ]}
         >
           <Svg width={SIZE} height={SIZE}>

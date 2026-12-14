@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, { FadeIn, FadeInUp, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AiBubble } from './components/AiBubble';
@@ -79,6 +79,16 @@ export function HomeScreen() {
     setSelectedId(mostUrgent(cars[next].components).id);
   };
 
+  // Selection plate slides under the chosen ring (rings are equal-width columns).
+  const [ringsW, setRingsW] = useState(0);
+  const selIndex = Math.max(0, car.components.findIndex((c) => c.id === selected.id));
+  const plateX = useSharedValue(0);
+  const colW = ringsW / Math.max(1, car.components.length);
+  useEffect(() => {
+    plateX.set(withTiming(selIndex * colW, { duration: 260, easing: Easing.out(Easing.cubic) }));
+  }, [selIndex, colW, plateX]);
+  const plateStyle = useAnimatedStyle(() => ({ transform: [{ translateX: plateX.value }] }));
+
   // Upcoming services: the two components with the least distance left.
   const upcoming = [...car.components].sort((a, b) => a.remainingKm - b.remainingKm).slice(0, 2);
 
@@ -142,7 +152,7 @@ export function HomeScreen() {
         {/* Hero gauge for the selected component */}
         <View style={styles.gaugeBlock}>
           <Gauge value={selected.health} color={theme.status[status]} critical={status === 'critical'} />
-          <Animated.View key={`${car.id}-${selected.id}-${status}`} entering={FadeInUp.duration(300)} style={styles.gaugeLabel}>
+          <Animated.View key={`${car.id}-${selected.id}-${status}`} entering={FadeIn.duration(180)} style={styles.gaugeLabel}>
             <Text style={[styles.compName, { color: theme.text }]}>{selected.name}</Text>
             <View style={[styles.chip, { backgroundColor: theme.statusBg[status] }]}>
               <Ionicons name={statusIcon[status]} size={13} color={theme.status[status]} />
@@ -154,10 +164,16 @@ export function HomeScreen() {
         </View>
 
         {/* Component rings: tapping one drives the whole screen */}
-        <View style={styles.rings}>
+        <View style={styles.rings} onLayout={(e) => setRingsW(e.nativeEvent.layout.width)}>
+          {ringsW > 0 && (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.plate, { width: colW, backgroundColor: theme.surfaceHigh }, plateStyle]}
+            />
+          )}
           {car.components.map((c) => (
             <NodeRing
-              key={`${car.id}-${c.id}`}
+              key={c.id}
               label={c.short}
               health={c.health}
               selected={c.id === selected.id}
@@ -249,7 +265,8 @@ const styles = StyleSheet.create({
   compName: { fontSize: 17, fontWeight: '600' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
   chipText: { fontSize: 12, fontWeight: '600' },
-  rings: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  rings: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, paddingVertical: 8 },
+  plate: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 18 },
   section: { fontSize: 12, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: -4 },
   ctaWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 8 },
   cta: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', height: 54, borderRadius: 18 },

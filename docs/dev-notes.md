@@ -86,3 +86,12 @@ These notes are for future sessions, human or AI. They record what was built, th
 - Car switcher: a tap toggle became a dropdown (`CarPicker`). Each row's icon colour and the header pulse icon use the **worst** component, not the average score (an average of 53 hid a critical oil).
 - New "Najbliższy serwis" card fills the empty space under the parts.
 - Gotcha: `CI=1 npx expo start` does not watch files, so restart Metro to see edits.
+
+## Session 2b: calmer motion
+- Rule: **data animates with ease-out timing (no overshoot); only physical things spring** (the drawer, press feedback, swipe). This follows Apple HIG Motion and Material 3 motion guidance.
+- Rings are keyed by component id only, so switching cars morphs values from old to new instead of remounting from 0.
+- The gauge uses `withTiming` 480 ms with `Easing.out(cubic)`. The per-10-points haptic ticks were removed because they were noisy on automatic changes.
+- Selection: the accent halo was replaced with a neutral `surfaceHigh` plate that slides under the selected ring (`HomeScreen`, `plateX`).
+- Gauge label, AI bubble and parts use short `FadeIn`s (180–200 ms) instead of springy slide-ins.
+- Chart bars grow once with ease-out, 400 ms, with a 30 ms stagger.
+- Reanimated's default `reduceMotion: ReduceMotion.System` already respects the iOS "Reduce Motion" setting.
