@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AiBubble } from './components/AiBubble';
@@ -62,7 +62,7 @@ export function HomeScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const chevron = useSharedValue(0);
   useEffect(() => {
-    chevron.set(withSpring(pickerOpen ? 1 : 0, { damping: 16, stiffness: 220 }));
+    chevron.set(withTiming(pickerOpen ? 1 : 0, { duration: 180, easing: Easing.out(Easing.cubic) }));
   }, [pickerOpen, chevron]);
   const chevronStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${chevron.value * 180}deg` }] }));
 

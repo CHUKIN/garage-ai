@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, ZoomIn, ZoomOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Car, formatKm, mostUrgent, overallScore, statusOf } from '../model';
 import { mono, useTheme } from '../theme';
@@ -22,11 +22,12 @@ export function CarPicker({ cars, current, top, onPick, onClose }: Props) {
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: theme.backdrop }]} onPress={onClose} />
       </Animated.View>
       <Animated.View
-        entering={ZoomIn.springify().damping(18).stiffness(260)}
-        exiting={ZoomOut.duration(140)}
+        // Like iOS menus: a short fade, no bounce, rows arrive together.
+        entering={FadeIn.duration(160)}
+        exiting={FadeOut.duration(120)}
         style={[
           styles.menu,
-          { top, backgroundColor: theme.surface, borderColor: theme.border, transformOrigin: 'top left' },
+          { top, backgroundColor: theme.surface, borderColor: theme.border },
         ]}
       >
         <Text style={[styles.title, { color: theme.textMuted }]}>Twoje auta</Text>
@@ -38,7 +39,7 @@ export function CarPicker({ cars, current, top, onPick, onClose }: Props) {
           const issues = c.components.filter((x) => statusOf(x.health) !== 'ok').length;
           const active = i === current;
           return (
-            <Animated.View key={c.id} entering={FadeInDown.delay(60 + i * 50).springify().damping(18)}>
+            <View key={c.id}>
               <Pressable
                 onPress={() => onPick(i)}
                 style={({ pressed }) => [
@@ -70,7 +71,7 @@ export function CarPicker({ cars, current, top, onPick, onClose }: Props) {
                   style={{ marginLeft: 6 }}
                 />
               </Pressable>
-            </Animated.View>
+            </View>
           );
         })}
         <View style={[styles.divider, { backgroundColor: theme.border }]} />

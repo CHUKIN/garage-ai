@@ -95,3 +95,4 @@ These notes are for future sessions, human or AI. They record what was built, th
 - Gauge label, AI bubble and parts use short `FadeIn`s (180–200 ms) instead of springy slide-ins.
 - Chart bars grow once with ease-out, 400 ms, with a 30 ms stagger.
 - Reanimated's default `reduceMotion: ReduceMotion.System` already respects the iOS "Reduce Motion" setting.
+- Car picker: a 160 ms `FadeIn` with no zoom or spring, and rows arrive together, like iOS menus. The chevron rotates with timing, not a spring.
