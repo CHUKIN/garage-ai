@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, {
+  Extrapolation,
+  FadeIn,
+  interpolate,
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AiBubble } from './components/AiBubble';
@@ -29,6 +39,10 @@ const MODE_ICON: Record<ThemeMode, keyof typeof Ionicons.glyphMap> = {
   dark: 'moon-outline',
   light: 'sunny-outline',
 };
+const BAR_H = 48;
+// Scroll offset at which the large title is mostly gone.
+const COMPACT_AT = 44;
+
 const MODE_LABEL: Record<ThemeMode, string> = { system: 'systemowy', dark: 'ciemny', light: 'jasny' };
 
 export function HomeScreen() {
@@ -69,6 +83,24 @@ export function HomeScreen() {
     chevron.set(withTiming(pickerOpen ? 1 : 0, { duration: motion.fast, easing: motion.data }));
   }, [pickerOpen, chevron]);
   const chevronStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${chevron.value * 180}deg` }] }));
+  const chevronStyleCompact = useAnimatedStyle(() => ({ transform: [{ rotate: `${chevron.value * 180}deg` }] }));
+
+  // iOS large-title pattern: the big header scrolls away with the content and a
+  // compact bar fades in, driven directly by the scroll position (no timer).
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.set(e.contentOffset.y);
+  });
+  const [compact, setCompact] = useState(false);
+  useAnimatedReaction(
+    () => scrollY.value > COMPACT_AT,
+    (now, prev) => {
+      if (now !== prev) scheduleOnRN(setCompact, now);
+    },
+  );
+  const barStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [COMPACT_AT - 20, COMPACT_AT + 10], [0, 1], Extrapolation.CLAMP),
+  }));
 
   // Haptic on open only; closing (tap outside, chevron, pick) stays quiet
   // except for the selection tick when a different car is picked.
@@ -126,9 +158,27 @@ export function HomeScreen() {
     setServiced((s) => ({ ...s, [`${car.id}:${selected.id}`]: 100 }));
   };
 
+  const themeButton = (
+    <Pressable
+      onPress={() => {
+        Haptics.selectionAsync();
+        cycle();
+      }}
+      hitSlop={10}
+      style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+      accessibilityLabel={`Motyw: ${MODE_LABEL[mode]}`}
+    >
+      <Animated.View key={mode} entering={FadeIn.duration(200)}>
+        <Ionicons name={MODE_ICON[mode]} size={17} color={theme.text} />
+      </Animated.View>
+    </Pressable>
+  );
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 96 }]}
         showsVerticalScrollIndicator={false}
       >
@@ -151,19 +201,7 @@ export function HomeScreen() {
                 {issues ? `${issues} do sprawdzenia` : 'Wszystko OK'}
               </Text>
             </View>
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                cycle();
-              }}
-              hitSlop={10}
-              style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
-              accessibilityLabel={`Motyw: ${MODE_LABEL[mode]}`}
-            >
-              <Animated.View key={mode} entering={FadeIn.duration(200)}>
-                <Ionicons name={MODE_ICON[mode]} size={17} color={theme.text} />
-              </Animated.View>
-            </Pressable>
+            {themeButton}
           </View>
         </View>
         <Text style={[styles.meta, mono, { color: theme.textMuted }]}>
@@ -237,7 +275,7 @@ export function HomeScreen() {
             );
           })}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Primary action */}
       <View style={[styles.ctaWrap, { paddingBottom: insets.bottom + 8, backgroundColor: theme.bg }]}>
@@ -253,11 +291,37 @@ export function HomeScreen() {
         </Pressable>
       </View>
 
+      {/* Compact bar: appears once the large header has scrolled away. */}
+      <Animated.View
+        pointerEvents={compact ? 'auto' : 'none'}
+        accessibilityElementsHidden={!compact}
+        importantForAccessibility={compact ? 'auto' : 'no-hide-descendants'}
+        style={[
+          styles.bar,
+          { paddingTop: insets.top, height: insets.top + BAR_H, backgroundColor: theme.bg, borderBottomColor: theme.border },
+          barStyle,
+        ]}
+      >
+        <Pressable onPress={togglePicker} hitSlop={8} style={styles.carSwitch} accessibilityLabel="Wybierz auto">
+          <Text style={[styles.barTitle, { color: theme.text }]}>{car.model}</Text>
+          <Animated.View style={chevronStyleCompact}>
+            <Ionicons name="chevron-down" size={14} color={theme.textMuted} />
+          </Animated.View>
+        </Pressable>
+        <View style={styles.headerRight}>
+          <View style={styles.barStatus} accessibilityLabel={issues ? `${issues} do sprawdzenia` : 'Wszystko OK'}>
+            <Ionicons name={statusIcon[worst]} size={15} color={theme.status[worst]} />
+            {issues > 0 && <Text style={[styles.barCount, mono, { color: theme.status[worst] }]}>{issues}</Text>}
+          </View>
+          {themeButton}
+        </View>
+      </Animated.View>
+
       {pickerOpen && (
         <CarPicker
           cars={fleet}
           current={carIndex}
-          top={insets.top + 54}
+          top={compact ? insets.top + BAR_H : insets.top + 54}
           onPick={pickCar}
           onClose={() => setPickerOpen(false)}
         />
@@ -299,6 +363,14 @@ const styles = StyleSheet.create({
   rings: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, paddingVertical: 8 },
   plate: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 18 },
   section: { fontSize: 12, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: -4 },
+  bar: {
+    position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 20,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  barTitle: { fontSize: 17, fontWeight: '600' },
+  barStatus: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
+  barCount: { fontSize: 14, fontWeight: '600' },
   ctaWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 8 },
   cta: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', height: 54, borderRadius: 18 },
   ctaText: { fontSize: 16, fontWeight: '600' },

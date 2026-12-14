@@ -28,6 +28,7 @@ The app opens on the answer to a driver's first question: "Is my car OK, and wha
 - **The AI bubble** shows the next tip for the part when tapped.
 - **The car name** opens a dropdown with both cars from the JSON file. Each row previews how many parts need checking, and picking a car recomputes the screen.
 - **"Najbliższy serwis"** lists the two parts with the least distance left. Tapping one selects it.
+- **Collapsing header** (the iOS large-title pattern): the big car name scrolls away with the content, and a compact bar with the car switcher, a status count and the theme button fades in, driven by the scroll position.
 - **The theme button** cycles system → dark → light. The choice is saved on the device and the theme cross-fades.
 - **"Zapytaj mechanika AI"** opens a bottom drawer with:
   - a random tip of the day, different on every open;

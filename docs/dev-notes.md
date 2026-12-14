@@ -123,3 +123,8 @@ A separate agent reviewed the app against Apple HIG Motion, Material 3 motion to
 - **Accessibility.** The gauge is a labelled `progressbar`. Rings, service rows and bars have roles and selected state. The sheet has `accessibilityViewIsModal`.
 - `expo-image` removed: it was unused.
 - Known and left: the drawer doesn't scroll on iPhone SE-size screens; there is no Android pass (Menlo, BackHandler). Both are listed in the README.
+
+## Session 3b: collapsing header
+
+- Scrolling used to take the car switcher and the theme button off screen. This now follows the iOS large-title pattern. The large header scrolls with the content, and a compact bar (car name ⌄, status icon + count, theme button) fades in at the top.
+- The fade is driven by `useAnimatedScrollHandler` → `scrollY`, interpolated over 24–54 pt, so there is no timer. `useAnimatedReaction` flips a `compact` state only at the threshold, which toggles the bar's `pointerEvents` and accessibility visibility and anchors the car picker under whichever header is visible.
