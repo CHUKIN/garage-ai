@@ -1,0 +1,79 @@
+# Development notes
+
+These notes are for future sessions, human or AI. They record what was built, the decisions made and the problems hit along the way.
+
+## Context
+
+- **Task:** a recruitment task for AUTOFIXER.COM (Warsaw), role "Fullstack Software Engineer (AI-native)".
+  - Build the driver home screen of a new product in Expo + TypeScript, using local JSON data.
+  - Add a button that opens a drawer with a random text, an image and a chart.
+  - Use smooth animation and haptics.
+  - Time box: about 2 hours.
+- **Company context:** pl.autofixer.com today is an auto-parts e-shop (VIN fitment checks, catalogue). The job ad describes a new "AI products for drivers" line. So the home screen is a car-health dashboard that links a diagnosis to buying VIN-matched parts.
+- **What to deliver:**
+  - repo link;
+  - README with run instructions;
+  - 3–5 sentences on the design decisions;
+  - a 30–60 s emulator recording;
+  - **the AI session export (mandatory)**;
+  - a short description of the AI workflow.
+
+## What was done (session 1, 2026-12-14)
+
+1. **Design exploration.** Three rounds of inline mockups:
+   - Round 1: A (light garage), B (dark dashboard), C (AI feed).
+   - Round 2: B1, B2 and B3, three variations of B with AI text from C.
+   - Round 3: three B3 hybrids. **B3·3 was chosen:** a big gauge, mini-gauges per component that drive the whole screen, an AI bubble and a parts carousel.
+2. **Competitor UI research** by a sub-agent, saved in `docs/ui-research.md`. Result: teal/amber/crimson status colours, coral kept for accent only, and every status shows an icon and a word as well as a colour.
+3. **Scaffold** with `create-expo-app --template blank-typescript`. That gave Expo SDK 58, RN 0.88, React 19.3 and TS 6. The template already created a git repo with an "Initial commit", plus `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json` (Expo plugin).
+4. **Dependencies,** installed with `npx expo install`:
+   - `react-native-reanimated` 4.7
+   - `react-native-worklets` 0.13
+   - `react-native-gesture-handler` 3.3
+   - `react-native-svg`
+   - `expo-haptics`
+   - `react-native-safe-area-context`
+   - `@expo/vector-icons`
+   - `expo-image` (installed but currently unused)
+5. **Implementation:**
+   - Home screen: `src/HomeScreen.tsx`.
+   - Components: `Gauge`, `NodeRing`, `AiBubble`, `PartsCarousel`, the custom `Drawer`, `InsightSheet`, `SpendingChart`, `CarIllustration`.
+   - Theme tokens: `src/theme.ts`.
+   - Logic: `src/model.ts`.
+6. **Verification** in the iOS Simulator (iPhone 18 Pro, Expo Go). Every interaction was checked through screenshots, taps and swipes. `npx tsc --noEmit` and `npx expo lint` both pass.
+7. **README** written in English. This file and the research doc are in `docs/`.
+
+## Gotchas and mistakes (read before changing code)
+
+- **`npx expo install` failed with ERESOLVE before the first `npm install`.** With no local `node_modules`, npx fetched an old global `expo` (52/57) and peer resolution broke. Fix: run `npm install` first, then `npx expo install <pkgs>`.
+- **Gesture Handler 3 has a new API.**
+  - Use hooks: `usePanGesture({...})` instead of `Gesture.Pan()`.
+  - Callbacks were renamed: `onStart` → `onActivate`, `onEnd` → `onDeactivate`.
+  - `onDeactivate` and `onFinalize` no longer get a `success` argument. They get `event.canceled` instead.
+  - The callbacks in `Drawer.tsx` carry explicit `'worklet'` directives.
+- **Reanimated 4 changes:**
+  - The Babel plugin now lives in `react-native-worklets/plugin`. `babel-preset-expo` adds it automatically, so there is **no `babel.config.js`**; don't add one.
+  - To call JS from a worklet, use `scheduleOnRN(fn, ...args)` from `react-native-worklets` (it replaces `runOnJS`).
+- **The React Compiler lint rules (`eslint-config-expo`) reject `sharedValue.value = x`** outside worklets ("This value cannot be modified" / react-hooks/immutability). Use **`sv.set(x)`** for writes. Reading `.value` inside `useAnimatedStyle`/`useAnimatedProps`/reactions is fine. Add shared values to effect dependency arrays.
+- **Lint also rejects `setState` called synchronously inside `useEffect`.** `Drawer` derives `mounted` during render instead (`if (open && !mounted) setMounted(true)`), and the effect only starts the animation.
+- **Animated number:** the gauge count-up uses the `Animated.createAnimatedComponent(TextInput)` trick with `animatedProps` `{ text, defaultValue }`. It works on iOS.
+- **Expo Go dev-tools FAB:** a floating gear button covers the theme toggle in the top-right corner. Open the app with `exp://127.0.0.1:8081?__expo_disable_fab=1` to hide it, which is useful when recording the video.
+- **`CI=1 npx expo start` disables reloads and watch mode.** After code changes, restart Metro (with `--clear`) and relaunch Expo Go: `xcrun simctl terminate <udid> host.exp.Exponent`, then open the `exp://` URL again.
+- **The first swipe on the drawer in the simulator did nothing.** It was sent while the open spring was still running. Once the sheet settled, the swipe closed it. This is not a bug.
+- **Unexplained first-launch state:** the very first launch showed "opony" selected instead of the most urgent component (oil). It did not reproduce on relaunch, so it was probably a stray simulator tap during attach. The initial selection is `mostUrgent(cars[0].components)`.
+- **Haptics** are silent in the simulator and need a real device to check.
+
+## Conventions
+
+- UI copy is in Polish (target market). Code, comments and docs are in English.
+- Coral is for accent and interaction only. Severity colours come from `theme.status` / `theme.statusBg` and always come with `statusIcon` and `statusLabel`.
+- Status thresholds are in `model.ts`: `health >= 50` is ok, `>= 25` is warn, anything lower is critical.
+- Keep it in Expo Go: don't add libraries with native code that Expo Go lacks.
+
+## Open items / next steps
+
+- Owner TODOs in the README: the video link, and the "what I checked and fixed myself" paragraph.
+- Export the AI session to `docs/ai-session.md` and record the 30–60 s video.
+- Create the GitHub repo and push.
+- Theme follow-ups the owner wants to revisit: a "follow system" option, persisting the choice, and fine-tuning the status colours.
+- Remove `expo-image` if it stays unused.

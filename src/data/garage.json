@@ -1,0 +1,175 @@
+{
+  "cars": [
+    {
+      "id": "octavia",
+      "make": "Skoda",
+      "model": "Octavia",
+      "year": 2018,
+      "engine": "1.6 TDI",
+      "mileage": 142380,
+      "vinVerified": true,
+      "components": [
+        {
+          "id": "oil",
+          "name": "Olej silnikowy",
+          "short": "olej",
+          "health": 8,
+          "remainingKm": 800,
+          "tips": [
+            "Olej prawie zużyty. Wymiana zajmie ok. 20 minut — mam pasujący zestaw.",
+            "Do wymiany oleju zostało ok. 800 km. Przy Twoim tempie to ok. 10 dni."
+          ],
+          "parts": [
+            { "name": "Olej 5W-30", "brand": "Castrol", "price": 149 },
+            { "name": "Filtr oleju", "brand": "Mann", "price": 29 },
+            { "name": "Korek spustowy", "brand": "Febi", "price": 12 }
+          ]
+        },
+        {
+          "id": "brakes",
+          "name": "Klocki hamulcowe",
+          "short": "klocki",
+          "health": 42,
+          "remainingKm": 4200,
+          "tips": [
+            "Hamujesz ostrzej niż zwykle — klocki zużyją się szybciej.",
+            "Przednie klocki mają ok. 42% okładziny. Sprawdź je przy najbliższej wymianie opon."
+          ],
+          "parts": [
+            { "name": "Klocki przód", "brand": "TRW", "price": 129 },
+            { "name": "Tarcze przód", "brand": "Brembo", "price": 289 },
+            { "name": "Czujnik zużycia", "brand": "Bosch", "price": 24 }
+          ]
+        },
+        {
+          "id": "battery",
+          "name": "Akumulator",
+          "short": "akumulator",
+          "health": 74,
+          "remainingKm": 18000,
+          "tips": [
+            "Akumulator ma już 5 lat. Przed zimą warto sprawdzić napięcie.",
+            "Napięcie spoczynkowe 12,5 V — w normie, ale mrozy mogą to zmienić."
+          ],
+          "parts": [
+            { "name": "Akumulator 74 Ah", "brand": "Varta", "price": 459 },
+            { "name": "Klemy", "brand": "Bosch", "price": 35 }
+          ]
+        },
+        {
+          "id": "tyres",
+          "name": "Opony",
+          "short": "opony",
+          "health": 88,
+          "remainingKm": 32000,
+          "tips": [
+            "Bieżnik 6,8 mm — opony w świetnym stanie.",
+            "Ciśnienie w normie. Sprawdzaj je raz w miesiącu, zwłaszcza zimą."
+          ],
+          "parts": [
+            { "name": "Zawór TPMS", "brand": "Schrader", "price": 89 },
+            { "name": "Śruby kół", "brand": "Febi", "price": 49 }
+          ]
+        }
+      ],
+      "spending": [
+        { "month": "lip", "value": 120 },
+        { "month": "sie", "value": 340 },
+        { "month": "wrz", "value": 129 },
+        { "month": "paź", "value": 60 },
+        { "month": "lis", "value": 512 },
+        { "month": "gru", "value": 210 }
+      ]
+    },
+    {
+      "id": "corolla",
+      "make": "Toyota",
+      "model": "Corolla",
+      "year": 2021,
+      "engine": "1.8 Hybrid",
+      "mileage": 58210,
+      "vinVerified": true,
+      "components": [
+        {
+          "id": "oil",
+          "name": "Olej silnikowy",
+          "short": "olej",
+          "health": 64,
+          "remainingKm": 9600,
+          "tips": [
+            "Hybryda oszczędza olej — kolejna wymiana za ok. 9 600 km.",
+            "Olej w normie. Następny serwis zaplanuj na wiosnę."
+          ],
+          "parts": [
+            { "name": "Olej 0W-16", "brand": "Toyota", "price": 189 },
+            { "name": "Filtr oleju", "brand": "Mann", "price": 32 }
+          ]
+        },
+        {
+          "id": "brakes",
+          "name": "Klocki hamulcowe",
+          "short": "klocki",
+          "health": 91,
+          "remainingKm": 45000,
+          "tips": [
+            "Rekuperacja robi swoje — klocki prawie nowe.",
+            "Hamulce w świetnym stanie. Warto tylko raz w roku wyczyścić prowadnice."
+          ],
+          "parts": [
+            { "name": "Klocki przód", "brand": "TRW", "price": 139 },
+            { "name": "Płyn hamulcowy", "brand": "ATE", "price": 45 }
+          ]
+        },
+        {
+          "id": "battery",
+          "name": "Akumulator 12 V",
+          "short": "akumulator",
+          "health": 22,
+          "remainingKm": 3000,
+          "tips": [
+            "Napięcie spada przy postoju. Akumulator 12 V może nie przetrwać zimy.",
+            "Auto stało 9 dni — akumulator 12 V traci ładunek. Rozważ wymianę."
+          ],
+          "parts": [
+            { "name": "Akumulator AGM 45 Ah", "brand": "Varta", "price": 529 },
+            { "name": "Prostownik", "brand": "CTEK", "price": 299 }
+          ]
+        },
+        {
+          "id": "tyres",
+          "name": "Opony",
+          "short": "opony",
+          "health": 47,
+          "remainingKm": 12000,
+          "tips": [
+            "Bieżnik 4,1 mm. Na zimę to mało — rozważ nowy komplet.",
+            "Opony zużywają się nierówno. Może warto sprawdzić zbieżność."
+          ],
+          "parts": [
+            { "name": "Opona zimowa 205/55 R16", "brand": "Michelin", "price": 469 },
+            { "name": "Geometria kół", "brand": "Usługa", "price": 150 }
+          ]
+        }
+      ],
+      "spending": [
+        { "month": "lip", "value": 0 },
+        { "month": "sie", "value": 89 },
+        { "month": "wrz", "value": 240 },
+        { "month": "paź", "value": 45 },
+        { "month": "lis", "value": 150 },
+        { "month": "gru", "value": 380 }
+      ]
+    }
+  ],
+  "insights": [
+    "Każde 10 km/h powyżej 110 km/h to ok. 10% więcej paliwa.",
+    "Zimą ciśnienie w oponach spada o ok. 0,1 bar na każde 10°C.",
+    "Płyn hamulcowy chłonie wilgoć — wymieniaj go co 2 lata, niezależnie od przebiegu.",
+    "Krótkie trasy zimą to najgorszy scenariusz dla akumulatora i oleju.",
+    "Pisk przy hamowaniu to często wskaźnik zużycia — nie ignoruj go.",
+    "Czysty filtr kabinowy to mniej parowania szyb i lepsze powietrze w aucie.",
+    "Rozgrzewanie silnika na postoju nie pomaga — lepiej ruszyć spokojnie.",
+    "Wycieraczki wymieniaj raz w roku, najlepiej jesienią.",
+    "Sprawdzając VIN, masz pewność, że część pasuje — bez zwrotów i czekania."
+  ]
+}
