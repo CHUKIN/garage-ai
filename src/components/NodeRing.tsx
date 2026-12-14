@@ -4,6 +4,8 @@ import Animated, {
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
+  cancelAnimation,
+  withRepeat,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -20,9 +22,21 @@ type Props = { label: string; health: number; selected: boolean; onPress: () => 
 
 export function NodeRing({ label, health, selected, onPress }: Props) {
   const { theme } = useTheme();
-  const color = theme.status[statusOf(health)];
+  const status = statusOf(health);
+  const color = theme.status[status];
   const p = useSharedValue(0);
   const s = useSharedValue(1);
+  const pulse = useSharedValue(0);
+
+  // Only critical parts pulse, so motion itself signals urgency.
+  useEffect(() => {
+    if (status === 'critical') {
+      pulse.set(withRepeat(withTiming(1, { duration: 1300 }), -1));
+    } else {
+      cancelAnimation(pulse);
+      pulse.set(0);
+    }
+  }, [status, pulse]);
 
   useEffect(() => {
     p.set(withTiming(health / 100, { duration: 700 }));
@@ -34,6 +48,10 @@ export function NodeRing({ label, health, selected, onPress }: Props) {
 
   const ringProps = useAnimatedProps(() => ({ strokeDashoffset: C * (1 - p.value) }));
   const scaleStyle = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  const pulseStyle = useAnimatedStyle(() => ({
+    opacity: pulse.value === 0 ? 0 : 0.55 * (1 - pulse.value),
+    transform: [{ scale: 1 + pulse.value * 0.35 }],
+  }));
 
   return (
     <Pressable
@@ -45,6 +63,7 @@ export function NodeRing({ label, health, selected, onPress }: Props) {
       style={styles.wrap}
     >
       <Animated.View style={scaleStyle}>
+        <Animated.View pointerEvents="none" style={[styles.pulse, { borderColor: color }, pulseStyle]} />
         <View
           style={[
             styles.halo,
@@ -86,6 +105,15 @@ const styles = StyleSheet.create({
     padding: 3,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pulse: {
+    position: 'absolute',
+    left: 4,
+    top: 4,
+    width: SIZE + 2,
+    height: SIZE + 2,
+    borderRadius: SIZE,
+    borderWidth: 2,
   },
   pct: { position: 'absolute', fontSize: 13, fontWeight: '600' },
   label: { fontSize: 12 },

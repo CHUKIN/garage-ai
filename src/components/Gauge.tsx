@@ -6,7 +6,10 @@ import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
+  cancelAnimation,
+  withRepeat,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Line, Path } from 'react-native-svg';
@@ -22,7 +25,12 @@ const CX = W / 2;
 const CY = R + STROKE;
 const H = CY + 8;
 const ARC = Math.PI * R;
-const NEEDLE = R - 26;
+// Short pointer that crosses the arc, starting outside the centre number
+// so it never strikes through the digits.
+const PTR_IN = R - 42;
+const PTR_OUT = R + STROKE / 2 + 5;
+const PTR_LEN = PTR_OUT - PTR_IN;
+const PTR_PIVOT = (PTR_IN + PTR_OUT) / 2;
 
 const arcPath = `M ${CX - R} ${CY} A ${R} ${R} 0 0 1 ${CX + R} ${CY}`;
 
@@ -40,11 +48,21 @@ const ticks = Array.from({ length: 11 }, (_, i) => {
 
 const tick = () => Haptics.selectionAsync();
 
-type Props = { value: number; color: string };
+type Props = { value: number; color: string; critical?: boolean };
 
-export function Gauge({ value, color }: Props) {
+export function Gauge({ value, color, critical = false }: Props) {
   const { theme } = useTheme();
   const progress = useSharedValue(0);
+  const glow = useSharedValue(0);
+
+  useEffect(() => {
+    if (critical) {
+      glow.set(withRepeat(withTiming(1, { duration: 1100 }), -1, true));
+    } else {
+      cancelAnimation(glow);
+      glow.set(withTiming(0, { duration: 200 }));
+    }
+  }, [critical, glow]);
 
   useEffect(() => {
     // Under-damped spring: the needle overshoots slightly, like a real instrument.
@@ -63,11 +81,16 @@ export function Gauge({ value, color }: Props) {
     strokeDashoffset: ARC * (1 - Math.min(Math.max(progress.value, 0), 1)),
   }));
 
+  const glowProps = useAnimatedProps(() => ({
+    strokeDashoffset: ARC * (1 - Math.min(Math.max(progress.value, 0), 1)),
+    strokeOpacity: glow.value * 0.35,
+  }));
+
   const needleStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateY: NEEDLE / 2 },
+      { translateY: PTR_PIVOT },
       { rotate: `${-90 + progress.value * 180}deg` },
-      { translateY: -NEEDLE / 2 },
+      { translateY: -PTR_PIVOT },
     ],
   }));
 
@@ -80,6 +103,15 @@ export function Gauge({ value, color }: Props) {
     <View style={{ width: W, height: H, alignSelf: 'center' }}>
       <Svg width={W} height={H}>
         <Path d={arcPath} stroke={theme.track} strokeWidth={STROKE} fill="none" strokeLinecap="round" />
+        <AnimatedPath
+          d={arcPath}
+          stroke={color}
+          strokeWidth={STROKE + 12}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${ARC} ${ARC}`}
+          animatedProps={glowProps}
+        />
         <AnimatedPath
           d={arcPath}
           stroke={color}
@@ -96,31 +128,29 @@ export function Gauge({ value, color }: Props) {
       <Animated.View
         style={[
           styles.needle,
-          { left: CX - 2, top: CY - NEEDLE, height: NEEDLE, backgroundColor: theme.text },
+          { left: CX - 3.5, top: CY - PTR_OUT, height: PTR_LEN, backgroundColor: theme.text, borderColor: theme.bg },
           needleStyle,
         ]}
       />
-      <View style={[styles.hub, { left: CX - 8, top: CY - 8, backgroundColor: theme.text, borderColor: theme.bg }]} />
       <AnimatedTextInput
         editable={false}
         pointerEvents="none"
         underlineColorAndroid="transparent"
         animatedProps={textProps}
-        style={[styles.value, mono, { color: theme.text, top: CY - 74 }]}
+        style={[styles.value, mono, { color: theme.text, top: CY - 62 }]}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  needle: { position: 'absolute', width: 4, borderRadius: 2 },
-  hub: { position: 'absolute', width: 16, height: 16, borderRadius: 8, borderWidth: 3 },
+  needle: { position: 'absolute', width: 7, borderRadius: 3.5, borderWidth: 1.5 },
   value: {
     position: 'absolute',
     left: 0,
     right: 0,
     textAlign: 'center',
-    fontSize: 44,
+    fontSize: 52,
     fontWeight: '600',
     padding: 0,
   },

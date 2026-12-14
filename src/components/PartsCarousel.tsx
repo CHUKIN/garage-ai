@@ -20,7 +20,7 @@ export function PartsCarousel({ parts, groupKey }: { parts: Part[]; groupKey: st
             {p.name}
           </Text>
           <View style={styles.bottom}>
-            <Text style={[styles.price, mono, { color: theme.accent }]}>{formatPln(p.price)}</Text>
+            <Text style={[styles.price, mono, { color: theme.text }]}>{formatPln(p.price)}</Text>
             <View style={[styles.vin, { backgroundColor: theme.statusBg.ok }]}>
               <Ionicons name="checkmark" size={10} color={theme.status.ok} />
               <Text style={[styles.vinText, { color: theme.status.ok }]}>VIN</Text>

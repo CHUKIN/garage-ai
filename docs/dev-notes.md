@@ -77,3 +77,12 @@ These notes are for future sessions, human or AI. They record what was built, th
 - Create the GitHub repo and push.
 - Theme follow-ups the owner wants to revisit: a "follow system" option, persisting the choice, and fine-tuning the status colours.
 - Remove `expo-image` if it stays unused.
+
+## Session 2 (2026-12-14): design pass, branch `design-pass`
+- Accent moved from coral to indigo (`#7C8CFF` dark / `#4F5BD5` light), so warm hues now only mean severity. Prices and the AI bubble are neutral and no longer use the accent.
+- `ok` is muted (`#4FB3A5` / `#2F7F77`), and critical is a truer red (`#FF4D4F` / `#D92D20`). Only critical pulses: the ring gets a halo pulse and the gauge arc gets a glow.
+- Gauge: the full needle and hub were replaced with a short pointer crossing the arc, so the centre number is never struck through.
+- Theme cycles System → Dark → Light and persists via `expo-sqlite/kv-store` (bundled in Expo Go). A bg-coloured overlay cross-fades on change.
+- Car switcher: a tap toggle became a dropdown (`CarPicker`). Each row's icon colour and the header pulse icon use the **worst** component, not the average score (an average of 53 hid a critical oil).
+- New "Najbliższy serwis" card fills the empty space under the parts.
+- Gotcha: `CI=1 npx expo start` does not watch files, so restart Metro to see edits.

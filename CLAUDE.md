@@ -40,8 +40,8 @@ There are no tests yet. For a clean recording without Expo Go's dev-tools button
   - It stays mounted only while open.
   - Its children are a render function that receives `close`, so content can run the closing animation before unmount.
   - Content inside it uses staggered `entering` animations, which replay on every open.
-- **`src/theme.ts`** defines the `dark` and `light` token sets:
-  - Coral `accent` is for brand and interaction only.
+- **`src/theme.ts`** defines the `dark` and `light` token sets. `App.tsx` picks one from a `system | dark | light` mode that is persisted with `expo-sqlite/kv-store`:
+  - The indigo `accent` is for brand and interaction only.
   - Severity colours always come from `theme.status[...]` / `theme.statusBg[...]` and are always shown with `statusIcon` and `statusLabel`, never colour alone.
 
 ## Reanimated 4 / Gesture Handler 3 rules (lint enforces some)

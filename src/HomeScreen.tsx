@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AiBubble } from './components/AiBubble';
+import { CarPicker } from './components/CarPicker';
 import { Drawer } from './components/Drawer';
 import { Gauge } from './components/Gauge';
 import { InsightSheet } from './components/InsightSheet';
@@ -21,10 +22,17 @@ import {
   statusLabel,
   statusOf,
 } from './model';
-import { mono, useTheme } from './theme';
+import { mono, ThemeMode, useTheme } from './theme';
+
+const MODE_ICON: Record<ThemeMode, keyof typeof Ionicons.glyphMap> = {
+  system: 'contrast-outline',
+  dark: 'moon-outline',
+  light: 'sunny-outline',
+};
+const MODE_LABEL: Record<ThemeMode, string> = { system: 'systemowy', dark: 'ciemny', light: 'jasny' };
 
 export function HomeScreen() {
-  const { theme, toggle } = useTheme();
+  const { theme, mode, cycle } = useTheme();
   const insets = useSafeAreaInsets();
 
   const [carIndex, setCarIndex] = useState(0);
@@ -51,12 +59,28 @@ export function HomeScreen() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [insight, setInsight] = useState(insights[0]);
 
-  const switchCar = () => {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const chevron = useSharedValue(0);
+  useEffect(() => {
+    chevron.set(withSpring(pickerOpen ? 1 : 0, { damping: 16, stiffness: 220 }));
+  }, [pickerOpen, chevron]);
+  const chevronStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${chevron.value * 180}deg` }] }));
+
+  const togglePicker = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const next = (carIndex + 1) % cars.length;
+    setPickerOpen((o) => !o);
+  };
+
+  const pickCar = (next: number) => {
+    setPickerOpen(false);
+    if (next === carIndex) return;
+    Haptics.selectionAsync();
     setCarIndex(next);
     setSelectedId(mostUrgent(cars[next].components).id);
   };
+
+  // Upcoming services: the two components with the least distance left.
+  const upcoming = [...car.components].sort((a, b) => a.remainingKm - b.remainingKm).slice(0, 2);
 
   const selectComponent = (id: string) => {
     if (id === selectedId) return;
@@ -81,38 +105,43 @@ export function HomeScreen() {
       >
         {/* Header: car switcher, overall score, theme toggle */}
         <View style={styles.header}>
-          <Pressable onPress={switchCar} style={styles.carSwitch} accessibilityLabel="Zmień auto">
+          <Pressable onPress={togglePicker} hitSlop={8} style={styles.carSwitch} accessibilityLabel="Wybierz auto">
             <Animated.Text key={car.id} entering={FadeIn.duration(250)} style={[styles.carName, { color: theme.text }]}>
               {car.model}
             </Animated.Text>
-            <Ionicons name="chevron-down" size={18} color={theme.textMuted} />
+            <Animated.View style={chevronStyle}>
+              <Ionicons name="chevron-down" size={18} color={theme.textMuted} />
+            </Animated.View>
           </Pressable>
           <View style={styles.headerRight}>
             <View style={[styles.scorePill, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <Ionicons name="pulse" size={13} color={theme.status[statusOf(score)]} />
+              <Ionicons name="pulse" size={13} color={theme.status[statusOf(mostUrgent(car.components).health)]} />
+              <Text style={[styles.scoreLabel, { color: theme.textMuted }]}>stan</Text>
               <Text style={[styles.scoreText, mono, { color: theme.text }]}>{score}</Text>
             </View>
             <Pressable
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-                toggle();
+                cycle();
               }}
               hitSlop={10}
               style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
-              accessibilityLabel="Zmień motyw"
+              accessibilityLabel={`Motyw: ${MODE_LABEL[mode]}`}
             >
-              <Ionicons name={theme.dark ? 'sunny-outline' : 'moon-outline'} size={17} color={theme.text} />
+              <Animated.View key={mode} entering={FadeIn.duration(200)}>
+                <Ionicons name={MODE_ICON[mode]} size={17} color={theme.text} />
+              </Animated.View>
             </Pressable>
           </View>
         </View>
         <Text style={[styles.meta, mono, { color: theme.textMuted }]}>
           {car.make} · {car.year} · {formatKm(car.mileage)}
-          {car.vinVerified ? '  · VIN ✓' : ''}
+          {car.vinVerified ? ' · VIN ✓' : ''}
         </Text>
 
         {/* Hero gauge for the selected component */}
         <View style={styles.gaugeBlock}>
-          <Gauge value={selected.health} color={theme.status[status]} />
+          <Gauge value={selected.health} color={theme.status[status]} critical={status === 'critical'} />
           <Animated.View key={`${car.id}-${selected.id}-${status}`} entering={FadeInUp.duration(300)} style={styles.gaugeLabel}>
             <Text style={[styles.compName, { color: theme.text }]}>{selected.name}</Text>
             <View style={[styles.chip, { backgroundColor: theme.statusBg[status] }]}>
@@ -141,6 +170,25 @@ export function HomeScreen() {
 
         <Text style={[styles.section, { color: theme.textMuted }]}>Pasuje do Twojego auta</Text>
         <PartsCarousel parts={selected.parts} groupKey={`${car.id}-${selected.id}`} />
+
+        <Text style={[styles.section, { color: theme.textMuted }]}>Najbliższy serwis</Text>
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          {upcoming.map((c, i) => {
+            const st = statusOf(c.health);
+            return (
+              <Pressable
+                key={`${car.id}-${c.id}`}
+                onPress={() => selectComponent(c.id)}
+                style={[styles.serviceRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
+              >
+                <Ionicons name={statusIcon[st]} size={18} color={theme.status[st]} />
+                <Text style={[styles.serviceName, { color: theme.text }]}>{c.name}</Text>
+                <Text style={[styles.serviceKm, mono, { color: theme.textSecondary }]}>za {formatKm(c.remainingKm)}</Text>
+                <Ionicons name="chevron-forward" size={14} color={theme.textMuted} />
+              </Pressable>
+            );
+          })}
+        </View>
       </ScrollView>
 
       {/* Primary action */}
@@ -156,6 +204,16 @@ export function HomeScreen() {
           <Text style={[styles.ctaText, { color: theme.onAccent }]}>Zapytaj mechanika AI</Text>
         </Pressable>
       </View>
+
+      {pickerOpen && (
+        <CarPicker
+          cars={cars}
+          current={carIndex}
+          top={insets.top + 54}
+          onPick={pickCar}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
         {(close) => <InsightSheet car={car} component={selected} insight={insight} onDone={markDone} close={close} />}
@@ -175,7 +233,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 34,
     borderRadius: 17, borderWidth: StyleSheet.hairlineWidth,
   },
+  scoreLabel: { fontSize: 12 },
   scoreText: { fontSize: 14, fontWeight: '600' },
+  card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14 },
+  serviceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13 },
+  serviceName: { flex: 1, fontSize: 15 },
+  serviceKm: { fontSize: 13 },
   iconBtn: {
     width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
