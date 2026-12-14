@@ -78,7 +78,6 @@ I wrote the bottom sheet myself instead of using `@gorhom/bottom-sheet`. That gi
 
 ## AI workflow
 
-<!-- TODO: rewrite in your own words -->
 I used Claude Code (desktop app) for the whole session:
 - analysing the job offer and the company site;
 - three rounds of design variants as inline mockups;
@@ -87,7 +86,12 @@ I used Claude Code (desktop app) for the whole session:
 - verification in the iOS Simulator (screenshots, taps, swipes) and on a physical iPhone;
 - an independent review by a separate agent against Apple HIG Motion, Material 3 motion tokens and the task brief. I then fixed what it found: double haptics on close, the sheet jumping to the finger, unsynchronised pulse loops, and stale README content.
 
-Library docs for Reanimated 4 and Gesture Handler 3 were checked through Context7, because their APIs changed (`usePanGesture`, `onActivate`/`onDeactivate`, `.set()`). What I checked and fixed myself: …
+Library docs for Reanimated 4 and Gesture Handler 3 were checked through Context7, because their APIs changed (`usePanGesture`, `onActivate`/`onDeactivate`, `.set()`).
+
+**What I did myself.** The AI wrote most of the code; the product and UX decisions were mine:
+- I chose between the design variants it offered, and added ideas of my own: a dropdown car picker instead of a toggle, calmer motion when switching cars, the gauge ticking haptically through its divisions, and a header that stays reachable while scrolling.
+- I ran the app on my own iPhone to check how it actually feels: the haptics, the drawer gestures and how responsive everything is. The simulator can't show any of that.
+- I judged every screen by my own experience as a driver and a phone user: how I would want to use this app myself. Where the code didn't match that expectation, for example the bouncy car list or the endlessly pulsing battery, I asked for changes until it did.
 
 Session export: `docs/ai-session.md`. Development notes and gotchas: `docs/dev-notes.md`.
 
