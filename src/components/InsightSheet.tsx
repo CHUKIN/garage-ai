@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeInUp } from 'react-native-reanimated';
@@ -24,6 +25,8 @@ export function InsightSheet({ car, component, insight, onDone, close }: Props) 
   const status = statusOf(component.health);
   const color = theme.status[status];
   const replaced = component.health === 100;
+  // One Success per sheet, even if the button is tapped again while it closes.
+  const [sent, setSent] = useState(false);
 
   return (
     <View style={styles.wrap}>
@@ -67,11 +70,13 @@ export function InsightSheet({ car, component, insight, onDone, close }: Props) 
 
       <Animated.View entering={enter(4)} style={{ marginTop: 'auto' }}>
         <Pressable
-          disabled={replaced}
+          disabled={replaced || sent}
           onPress={() => {
+            setSent(true);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            onDone();
-            close({ silent: true });
+            // Apply the change once the sheet is gone: it slides out unchanged,
+            // and the gauge then counts up on the home screen in plain view.
+            close({ silent: true, then: onDone });
           }}
           accessibilityRole="button"
           accessibilityState={{ disabled: replaced }}

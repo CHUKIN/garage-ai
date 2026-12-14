@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { Car, formatKm, mostUrgent, overallScore, statusOf } from '../model';
+import { Car, formatKm, mostUrgent, statusOf } from '../model';
 import { mono, motion, useTheme } from '../theme';
 
 type Props = {
@@ -37,7 +37,6 @@ export function CarPicker({ cars, current, top, onPick, onClose }: Props) {
       >
         <Text style={[styles.title, { color: theme.textMuted }]}>Twoje auta</Text>
         {cars.map((c, i) => {
-          const score = overallScore(c.components);
           // The icon reflects the worst part, not the average: one dead battery
           // matters more than a healthy mean.
           const st = statusOf(mostUrgent(c.components).health);
@@ -68,7 +67,6 @@ export function CarPicker({ cars, current, top, onPick, onClose }: Props) {
                     {issues ? `${issues} do sprawdzenia` : 'Wszystko w normie'}
                   </Text>
                 </View>
-                <Text style={[styles.score, mono, { color: theme.text }]}>{score}</Text>
                 <Ionicons
                   name="checkmark"
                   size={18}
@@ -79,14 +77,6 @@ export function CarPicker({ cars, current, top, onPick, onClose }: Props) {
             </View>
           );
         })}
-        <View style={[styles.divider, { backgroundColor: theme.border }]} />
-        <View style={[styles.row, { opacity: 0.5 }]}>
-          <View style={[styles.carIcon, { backgroundColor: theme.surfaceHigh }]}>
-            <Ionicons name="add" size={18} color={theme.textSecondary} />
-          </View>
-          <Text style={[styles.name, { color: theme.textSecondary, flex: 1 }]}>Dodaj auto</Text>
-          <Text style={[styles.sub, { color: theme.textMuted }]}>wkrótce</Text>
-        </View>
       </View>
     </Animated.View>
   );
@@ -110,6 +100,4 @@ const styles = StyleSheet.create({
   carIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 15, fontWeight: '600' },
   sub: { fontSize: 12, marginTop: 2 },
-  score: { fontSize: 15, fontWeight: '700' },
-  divider: { height: StyleSheet.hairlineWidth, marginVertical: 4, marginHorizontal: 10 },
 });

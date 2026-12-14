@@ -2,7 +2,7 @@
 
 A recruitment task built with React Native, Expo SDK 58 and TypeScript. There is no backend; all data comes from `src/data/garage.json`.
 
-<!-- TODO: link to the emulator screen recording -->
+**Demo video (iOS Simulator, ~45 s):** _link coming soon_ <!-- TODO: replace with the recording link -->
 
 ## Running it
 
@@ -13,7 +13,10 @@ npm install
 npx expo start
 ```
 
-Press `i` in the terminal to open the app in the iOS Simulator. The app runs in **Expo Go**. Every library it uses (Reanimated, Gesture Handler, SVG, Haptics, SQLite kv-store) ships inside Expo Go, so no development build is needed. To open it on a physical iPhone, scan the QR code with the Expo Go app. Recent Expo Go versions also ask you to sign in to the same Expo account in the CLI (`npx expo login`) and in the app.
+Press `i` in the terminal to open the app in the iOS Simulator. The app runs in **Expo Go**. Every library it uses (Reanimated, Gesture Handler, SVG, Haptics, SQLite kv-store) ships inside Expo Go, so no development build is needed.
+
+- **Physical iPhone:** scan the QR code with the Expo Go app. When I did this, Expo Go asked me to sign in with the same Expo account as the CLI (`npx expo login`).
+- **Android:** press `a` with an Android emulator running. It should start, but I haven't tested it (see "What I'd do next").
 
 Haptics only work on a physical device. The simulator ignores those calls.
 
@@ -24,7 +27,7 @@ The app opens on the answer to a driver's first question: "Is my car OK, and wha
 ## Interactions
 
 - **Rings** select a component (`selection` haptic). A plate slides under the chosen ring.
-- **The gauge** animates from its old value to the new one, with a light tick for every 10 points the pointer passes. The arc changes colour exactly when it crosses a status threshold.
+- **The gauge** animates from its old value to the new one, with a light tick for every 10 points the pointer passes after you select a part. The arc changes colour exactly when it crosses a status threshold.
 - **The AI bubble** shows the next tip for the part when tapped.
 - **The car name** opens a dropdown with both cars from the JSON file. Each row previews how many parts need checking, and picking a car recomputes the screen.
 - **"Najbliższy serwis"** lists the two parts with the least distance left. Tapping one selects it.
@@ -36,7 +39,7 @@ The app opens on the answer to a driver's first question: "Is my car OK, and wha
   - a spending bar chart: bars grow after the card appears, and tapping a bar shows its value with a haptic;
   - a short staggered entry of each section;
   - several ways to close it: drag down, tap the backdrop, or tap ×. A drag can catch the sheet mid-animation. It rubber-bands past the top, ticks when you pass the release point, and hands the finger's velocity to the spring;
-  - "Oznacz jako wymienione" (mark as replaced): one success haptic, the drawer closes, the gauge counts up to 100 and the header count drops.
+  - "Oznacz jako wymienione" (mark as replaced): one success haptic, the drawer closes unchanged, and then the gauge counts up to 100 and the header count drops.
 
 The UI copy is in Polish, because the product is for the Polish market.
 
@@ -46,7 +49,7 @@ I followed Apple HIG (Motion) and Material 3 (easing and duration tokens), with 
 
 - **Physical things spring.** The drawer and press feedback use springs. Data never bounces: the gauge, the rings, the chart and the selection plate use ease-out timing (150 / 250 / 450 / 600 ms) and animate from the old value, never from zero.
 - **Motion points, it doesn't decorate.** No endless loops: a critical part ripples twice and then the badge and colour carry the state.
-- **Haptics are one per action.** `selection` for picking, `impact` for opening and closing the drawer and for the release-point tick, `notification(Success)` for "mark as replaced". Closing after Success is silent.
+- **Haptics match the action.** `selection` for picking, `impact` for opening and closing the drawer and for the release-point tick, `notification(Success)` for "mark as replaced". The gauge ticks once per 10 points while it sweeps after a selection. After Success the close and the count-up stay silent, so one action gets one haptic.
 - **Reduce Motion is respected.** Reanimated 4's `withTiming`, `withSpring`, `withRepeat` and layout animations all default to `ReduceMotion.System`.
 
 ## Status colours
@@ -71,7 +74,7 @@ src/theme.ts                 colour tokens (dark/light) and motion tokens
 src/data/garage.json         sample data
 src/components/Gauge.tsx     hero gauge (SVG + Reanimated, count-up, haptic ticks)
 src/components/Drawer.tsx    custom bottom sheet (Gesture Handler 3 + Reanimated 4)
-src/components/...           NodeRing, AiBubble, CarPicker, PartsCarousel, InsightSheet, SpendingChart, CarIllustration
+src/components/...           NodeRing, AiBubble, CarPicker, PartsCarousel, ServiceCard, InsightSheet, SpendingChart, CarIllustration
 ```
 
 I wrote the bottom sheet myself instead of using `@gorhom/bottom-sheet`. That gives full control over the spring, the haptics and the staggered content entry, with no risk of incompatibility with Reanimated 4 and Gesture Handler 3.
@@ -84,7 +87,7 @@ I used Claude Code (desktop app) for the whole session:
 - competitor UI research by a sub-agent, run in parallel with coding;
 - scaffolding and implementation;
 - verification in the iOS Simulator (screenshots, taps, swipes) and on a physical iPhone;
-- an independent review by a separate agent against Apple HIG Motion, Material 3 motion tokens and the task brief. I then fixed what it found: double haptics on close, the sheet jumping to the finger, unsynchronised pulse loops, and stale README content.
+- two independent reviews by a separate agent: one against Apple HIG Motion, Material 3 motion tokens and the brief, one against the brief alone. I then fixed what they found, for example double haptics on close, the sheet jumping to the finger, a sheet that could get stuck with two fingers, and the wrong part selected after switching cars.
 
 Library docs for Reanimated 4 and Gesture Handler 3 were checked through Context7, because their APIs changed (`usePanGesture`, `onActivate`/`onDeactivate`, `.set()`).
 
@@ -93,7 +96,7 @@ Library docs for Reanimated 4 and Gesture Handler 3 were checked through Context
 - I ran the app on my own iPhone to check how it actually feels: the haptics, the drawer gestures and how responsive everything is. The simulator can't show any of that.
 - I judged every screen by my own experience as a driver and a phone user: how I would want to use this app myself. Where the code didn't match that expectation, for example the bouncy car list or the endlessly pulsing battery, I asked for changes until it did.
 
-Session export: `docs/ai-session.md`. Development notes and gotchas: `docs/dev-notes.md`.
+Session export: [docs/ai-session.md](docs/ai-session.md). Development notes and gotchas: [docs/dev-notes.md](docs/dev-notes.md).
 
 ## What I'd do next
 

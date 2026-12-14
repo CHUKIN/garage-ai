@@ -34,7 +34,7 @@ These notes are for future sessions, human or AI. They record what was built, th
    - `expo-haptics`
    - `react-native-safe-area-context`
    - `@expo/vector-icons`
-   - `expo-image` (installed but currently unused)
+   - `expo-image` (unused, removed in session 3)
 5. **Implementation:**
    - Home screen: `src/HomeScreen.tsx`.
    - Components: `Gauge`, `NodeRing`, `AiBubble`, `PartsCarousel`, the custom `Drawer`, `InsightSheet`, `SpendingChart`, `CarIllustration`.
@@ -66,17 +66,15 @@ These notes are for future sessions, human or AI. They record what was built, th
 ## Conventions
 
 - UI copy is in Polish (target market). Code, comments and docs are in English.
-- Coral is for accent and interaction only. Severity colours come from `theme.status` / `theme.statusBg` and always come with `statusIcon` and `statusLabel`.
+- Indigo is for accent and interaction only. Severity colours come from `theme.status` / `theme.statusBg` and always come with `statusIcon` and `statusLabel`.
 - Status thresholds are in `model.ts`: `health >= 50` is ok, `>= 25` is warn, anything lower is critical.
 - Keep it in Expo Go: don't add libraries with native code that Expo Go lacks.
 
 ## Open items / next steps
 
-- Owner TODOs in the README: the video link, and the "what I checked and fixed myself" paragraph.
-- Export the AI session to `docs/ai-session.md` and record the 30–60 s video.
-- Create the GitHub repo and push.
-- Theme follow-ups the owner wants to revisit: a "follow system" option, persisting the choice, and fine-tuning the status colours.
-- Remove `expo-image` if it stays unused.
+- Record the 30–60 s video and put its link in the README (replace the "link coming soon" line).
+- Export the AI session to `docs/ai-session.md` (last, so it covers everything).
+- Later, listed in the README: drawer scrolling on SE-size screens, an Android pass, tests, Dynamic Type, a real icon and splash.
 
 ## Session 2 (2026-12-14): design pass, branch `design-pass`
 - Accent moved from coral to indigo (`#7C8CFF` dark / `#4F5BD5` light), so warm hues now only mean severity. Prices and the AI bubble are neutral and no longer use the accent.
@@ -90,7 +88,7 @@ These notes are for future sessions, human or AI. They record what was built, th
 ## Session 2b: calmer motion
 - Rule: **data animates with ease-out timing (no overshoot); only physical things spring** (the drawer, press feedback, swipe). This follows Apple HIG Motion and Material 3 motion guidance.
 - Rings are keyed by component id only, so switching cars morphs values from old to new instead of remounting from 0.
-- The gauge uses `withTiming` 480 ms with `Easing.out(cubic)`. The per-10-points haptic ticks were removed because they were noisy on automatic changes.
+- The gauge uses `withTiming` 480 ms with `Easing.out(cubic)`. The per-10-points haptic ticks were removed because they were noisy on automatic changes. (Superseded in session 3: 600 ms, and the ticks are back for selections only.)
 - Selection: the accent halo was replaced with a neutral `surfaceHigh` plate that slides under the selected ring (`HomeScreen`, `plateX`).
 - Gauge label, AI bubble and parts use short `FadeIn`s (180–200 ms) instead of springy slide-ins.
 - Chart bars grow once with ease-out, 400 ms, with a 30 ms stagger.
@@ -128,3 +126,22 @@ A separate agent reviewed the app against Apple HIG Motion, Material 3 motion to
 
 - Scrolling used to take the car switcher and the theme button off screen. This now follows the iOS large-title pattern. The large header scrolls with the content, and a compact bar (car name ⌄, status icon + count, theme button) fades in at the top.
 - The fade is driven by `useAnimatedScrollHandler` → `scrollY`, interpolated over 24–54 pt, so there is no timer. `useAnimatedReaction` flips a `compact` state only at the threshold, which toggles the bar's `pointerEvents` and accessibility visibility and anchors the car picker under whichever header is visible.
+
+## Session 4: fixes from the second review (against the brief)
+
+- **Wrong part after switching cars.** `pickCar` picked the most urgent part from the raw `cars`, so a part marked as replaced (100%) could open again. It now uses `fleet`, which has the overrides applied.
+- **Drawer.**
+  - `close()` stops the drag (`dragging = false`) and `onUpdate` ignores events while closing. Before, a second finger could close the sheet mid-drag: the first finger's updates cancelled the close spring, `finish` never ran and every close path returned early, so the sheet was stuck.
+  - The close spring's callback always finishes, even if interrupted.
+  - Past the 140 px release point, a flick back up (velocity < −300) cancels the dismiss.
+  - The pan is vertical only (`activeOffsetY ±10`, `failOffsetX ±20`), so sideways swipes and slightly moving taps reach the content.
+  - When the parent sets `open=false`, the sheet animates out instead of ignoring it.
+  - `close({ then })` runs a callback after the sheet is gone. "Mark as replaced" uses it, so the sheet slides out unchanged instead of re-rendering as "W normie" / "Wymienione" mid-close. The button disables itself after the first tap.
+- **Gauge ticks** take a `ticks` prop. They are off for the count-up after "mark as replaced", which already had its Success haptic, and back on with the next selection.
+- **Cleanup.**
+  - The car picker no longer shows the bare average score; `overallScore` was removed.
+  - The disabled "Dodaj auto · wkrótce" row is gone.
+  - "Najbliższy serwis" moved into `components/ServiceCard.tsx`.
+  - Hook order in `HomeScreen` was tidied.
+  - Template leftovers: the Expo `LICENSE` was removed, and the package name and slug are now `garage-ai`.
+

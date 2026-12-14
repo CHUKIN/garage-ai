@@ -43,11 +43,13 @@ const ticks = Array.from({ length: 11 }, (_, i) => {
   };
 });
 
-type Props = { value: number; colors: Record<Status, string>; label: string };
+// `ticks` off: the change already had its own haptic (e.g. Success), so the
+// sweep stays silent.
+type Props = { value: number; colors: Record<Status, string>; label: string; ticks?: boolean };
 
 const tick = () => Haptics.selectionAsync();
 
-export function Gauge({ value, colors, label }: Props) {
+export function Gauge({ value, colors, label, ticks: withTicks = true }: Props) {
   const { theme } = useTheme();
   const progress = useSharedValue(0);
 
@@ -57,12 +59,13 @@ export function Gauge({ value, colors, label }: Props) {
   }, [value, progress]);
 
   // A detent-like tick for every 10 points the pointer passes, on load and on
-  // every change. Fewer ticks near the end because the easing slows down.
+  // every selection. Fewer ticks near the end because the easing slows down.
   useAnimatedReaction(
     () => Math.floor(Math.min(Math.max(progress.value, 0), 1) * 10 + 0.0001),
     (step, prev) => {
-      if (prev !== null && step !== prev) scheduleOnRN(tick);
+      if (withTicks && prev !== null && step !== prev) scheduleOnRN(tick);
     },
+    [withTicks],
   );
 
   // The arc changes colour exactly when the pointer crosses a status threshold

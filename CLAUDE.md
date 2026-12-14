@@ -28,7 +28,7 @@ There are no tests yet. For a clean recording without Expo Go's dev-tools button
   - JSON types;
   - `statusOf(health)`: `>=50` is ok, `>=25` is warn, lower is critical;
   - `statusLabel` / `statusIcon`;
-  - `mostUrgent`, `overallScore`, and `pickRandom`, which avoids repeating the previous pick.
+  - `mostUrgent`, `serviceIntervalKm`, and `pickRandom`, which avoids repeating the previous pick.
 - **`src/HomeScreen.tsx`** owns all screen state:
   - the selected car index;
   - the selected component, which starts on the most urgent one;

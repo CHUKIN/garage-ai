@@ -22,6 +22,8 @@ const SHEET_H = Math.min(SCREEN_H * 0.86, 720);
 const OVERDRAW = 48;
 const DISMISS_DISTANCE = 140;
 const DISMISS_VELOCITY = 900;
+// Past the distance, a flick back up this fast cancels the dismiss.
+const CANCEL_VELOCITY = -300;
 
 // Under-damped open (ζ ≈ 0.8, ~1.5% overshoot hidden by OVERDRAW) → a soft
 // "landing". Close is clamped, no bounce.
@@ -31,7 +33,9 @@ const CLOSE_SPRING = { damping: 26, stiffness: 240, mass: 1, overshootClamping: 
 const hapticOpen = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 const hapticThreshold = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-export type CloseSheet = (opts?: { velocity?: number; silent?: boolean }) => void;
+// `then` runs after the sheet is gone, so state changes it triggers never
+// re-render the sheet while it slides out.
+export type CloseSheet = (opts?: { velocity?: number; silent?: boolean; then?: () => void }) => void;
 type Props = { open: boolean; onClose: () => void; children: (close: CloseSheet) => ReactNode };
 
 export function Drawer({ open, onClose, children }: Props) {
@@ -46,30 +50,45 @@ export function Drawer({ open, onClose, children }: Props) {
   // Mount as soon as `open` flips on (derived during render, not in an effect).
   if (open && !mounted) setMounted(true);
 
-  useEffect(() => {
-    if (!open) return;
-    closing.set(false);
-    y.set(SHEET_H);
-    y.set(withSpring(0, OPEN_SPRING));
-    hapticOpen();
-  }, [open, y, closing]);
-
   const finish = () => {
     setMounted(false);
     onClose();
   };
 
-  const close: CloseSheet = ({ velocity = 0, silent = false } = {}) => {
+  const close: CloseSheet = ({ velocity = 0, silent = false, then } = {}) => {
     if (closing.get()) return; // one close per open: no double haptics
     closing.set(true);
+    // A second finger may close the sheet mid-drag: stop following the first one,
+    // or its updates would cancel the close spring and leave the sheet stuck.
+    dragging.set(false);
     // After a Success notification the close stays silent: one action, one haptic.
     if (!silent) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
-    y.set(withSpring(SHEET_H, { ...CLOSE_SPRING, velocity }, (done) => {
-      if (done) scheduleOnRN(finish);
+    // Finish even if the spring is interrupted, so the sheet can never get stuck.
+    y.set(withSpring(SHEET_H, { ...CLOSE_SPRING, velocity }, () => {
+      scheduleOnRN(finish);
+      if (then) scheduleOnRN(then);
     }));
   };
 
+  useEffect(() => {
+    if (open) {
+      closing.set(false);
+      y.set(SHEET_H);
+      y.set(withSpring(0, OPEN_SPRING));
+      hapticOpen();
+    } else if (mounted && !closing.get()) {
+      // The parent closed the sheet: animate out instead of ignoring it.
+      close({ silent: true });
+    }
+    // `close` and `mounted` are read, not reacted to: only `open` drives this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, y, closing]);
+
   const pan = usePanGesture({
+    // Vertical drags only: a sideways swipe or a slightly moving tap on a bar
+    // or a button is left to the content.
+    activeOffsetY: [-10, 10],
+    failOffsetX: [-20, 20],
     onActivate: () => {
       'worklet';
       if (closing.value) return;
@@ -80,7 +99,7 @@ export function Drawer({ open, onClose, children }: Props) {
     },
     onUpdate: (e) => {
       'worklet';
-      if (!dragging.value) return;
+      if (!dragging.value || closing.value) return;
       const next = startY.value + e.translationY;
       // Rubber-band when pulled up past the top.
       y.set(next > 0 ? next : next * 0.15);
@@ -89,7 +108,8 @@ export function Drawer({ open, onClose, children }: Props) {
       'worklet';
       if (!dragging.value) return;
       dragging.set(false);
-      if (y.value > DISMISS_DISTANCE || e.velocityY > DISMISS_VELOCITY) {
+      const pastDistance = y.value > DISMISS_DISTANCE && e.velocityY > CANCEL_VELOCITY;
+      if (pastDistance || e.velocityY > DISMISS_VELOCITY) {
         scheduleOnRN(close, { velocity: e.velocityY });
       } else {
         // Hand the finger's velocity to the snap-back spring.

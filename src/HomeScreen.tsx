@@ -21,6 +21,7 @@ import { Gauge } from './components/Gauge';
 import { InsightSheet } from './components/InsightSheet';
 import { NodeRing } from './components/NodeRing';
 import { PartsCarousel } from './components/PartsCarousel';
+import { ServiceCard } from './components/ServiceCard';
 import {
   cars,
   formatKm,
@@ -74,6 +75,12 @@ export function HomeScreen() {
   const worst = statusOf(mostUrgent(car.components).health);
   const issues = car.components.filter((c) => statusOf(c.health) !== 'ok').length;
 
+  // The bubble cycles through the component's tips on tap.
+  const [tipIndex, setTipIndex] = useState(0);
+  // Gauge ticks follow a selection, but not the count-up after "mark as
+  // replaced": that action already had its Success haptic.
+  const [gaugeTicks, setGaugeTicks] = useState(true);
+
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [insight, setInsight] = useState(insights[0]);
 
@@ -82,8 +89,13 @@ export function HomeScreen() {
   useEffect(() => {
     chevron.set(withTiming(pickerOpen ? 1 : 0, { duration: motion.fast, easing: motion.data }));
   }, [pickerOpen, chevron]);
-  const chevronStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${chevron.value * 180}deg` }] }));
-  const chevronStyleCompact = useAnimatedStyle(() => ({ transform: [{ rotate: `${chevron.value * 180}deg` }] }));
+  // Two chevrons (large header, compact bar) need two animated styles.
+  const rotateChevron = () => {
+    'worklet';
+    return { transform: [{ rotate: `${chevron.value * 180}deg` }] };
+  };
+  const chevronStyle = useAnimatedStyle(rotateChevron);
+  const chevronStyleCompact = useAnimatedStyle(rotateChevron);
 
   // iOS large-title pattern: the big header scrolls away with the content and a
   // compact bar fades in, driven directly by the scroll position (no timer).
@@ -114,8 +126,10 @@ export function HomeScreen() {
     if (next === carIndex) return;
     Haptics.selectionAsync();
     setCarIndex(next);
-    setSelectedId(mostUrgent(cars[next].components).id);
+    // `fleet`, not raw `cars`: a part marked as replaced is no longer urgent.
+    setSelectedId(mostUrgent(fleet[next].components).id);
     setTipIndex(0);
+    setGaugeTicks(true);
   };
 
   // Selection plate slides under the chosen ring (rings are equal-width columns).
@@ -128,18 +142,14 @@ export function HomeScreen() {
   }, [selIndex, colW, plateX]);
   const plateStyle = useAnimatedStyle(() => ({ transform: [{ translateX: plateX.value }] }));
 
-  // Upcoming services: the two components with the least distance left.
-  const upcoming = [...car.components].sort((a, b) => a.remainingKm - b.remainingKm).slice(0, 2);
-
   const selectComponent = (id: string) => {
     if (id === selectedId) return;
     Haptics.selectionAsync();
     setSelectedId(id);
     setTipIndex(0);
+    setGaugeTicks(true);
   };
 
-  // The bubble cycles through the component's tips on tap.
-  const [tipIndex, setTipIndex] = useState(0);
   const justReplaced = selected.health === 100;
   const tip = justReplaced
     ? `Świetnie! Zapisałem wymianę — przypomnę o kolejnej za ok. ${formatKm(selected.remainingKm)}.`
@@ -155,6 +165,7 @@ export function HomeScreen() {
   };
 
   const markDone = () => {
+    setGaugeTicks(false);
     setServiced((s) => ({ ...s, [`${car.id}:${selected.id}`]: 100 }));
   };
 
@@ -214,6 +225,7 @@ export function HomeScreen() {
           <Gauge
             value={selected.health}
             colors={theme.status}
+            ticks={gaugeTicks}
             label={`${selected.name}: ${selected.health}%, ${statusLabel[status]}, zostało ${formatKm(selected.remainingKm)}`}
           />
           <Animated.View key={`${car.id}-${selected.id}-${status}`} entering={FadeIn.duration(motion.fast)} style={styles.gaugeLabel}>
@@ -256,25 +268,7 @@ export function HomeScreen() {
         <PartsCarousel parts={selected.parts} groupKey={`${car.id}-${selected.id}`} />
 
         <Text style={[styles.section, { color: theme.textMuted }]}>Najbliższy serwis</Text>
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          {upcoming.map((c, i) => {
-            const st = statusOf(c.health);
-            return (
-              <Pressable
-                key={`${car.id}-${c.id}`}
-                onPress={() => selectComponent(c.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`${c.name}, ${statusLabel[st]}, za ${formatKm(c.remainingKm)}`}
-                style={[styles.serviceRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
-              >
-                <Ionicons name={statusIcon[st]} size={18} color={theme.status[st]} />
-                <Text style={[styles.serviceName, { color: theme.text }]}>{c.name}</Text>
-                <Text style={[styles.serviceKm, mono, { color: theme.textSecondary }]}>za {formatKm(c.remainingKm)}</Text>
-                <Ionicons name="chevron-forward" size={14} color={theme.textMuted} />
-              </Pressable>
-            );
-          })}
-        </View>
+        <ServiceCard carId={car.id} components={car.components} onSelect={selectComponent} />
       </Animated.ScrollView>
 
       {/* Primary action */}
@@ -346,10 +340,6 @@ const styles = StyleSheet.create({
     borderRadius: 17, borderWidth: StyleSheet.hairlineWidth,
   },
   scoreText: { fontSize: 13, fontWeight: '600' },
-  card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14 },
-  serviceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13 },
-  serviceName: { flex: 1, fontSize: 15 },
-  serviceKm: { fontSize: 13 },
   iconBtn: {
     width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,

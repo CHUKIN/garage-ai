@@ -58,10 +58,6 @@ export const serviceIntervalKm: Record<string, number> = {
   tyres: 45000,
 };
 
-export function overallScore(components: Component[]): number {
-  return Math.round(components.reduce((s, c) => s + c.health, 0) / components.length);
-}
-
 export function pickRandom<T>(items: T[], avoid?: T): T {
   if (items.length < 2) return items[0];
   let next = items[Math.floor(Math.random() * items.length)];
