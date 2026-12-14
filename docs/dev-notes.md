@@ -72,7 +72,6 @@ These notes are for future sessions, human or AI. They record what was built, th
 
 ## Open items / next steps
 
-- Record the 30–60 s video and put its link in the README (replace the "link coming soon" line).
 - Export the AI session to `docs/ai-session.md` (last, so it covers everything).
 - Later, listed in the README: drawer scrolling on SE-size screens, an Android pass, tests, Dynamic Type, a real icon and splash.
 
@@ -145,3 +144,8 @@ A separate agent reviewed the app against Apple HIG Motion, Material 3 motion to
   - Hook order in `HomeScreen` was tidied.
   - Template leftovers: the Expo `LICENSE` was removed, and the package name and slug are now `garage-ai`.
 
+## Session 5: demo video
+
+- `docs/demo.mp4`, 41 s. It was recorded with `xcrun simctl io <udid> recordVideo --codec=h264`, using a status bar override (9:41, full battery) and `?__expo_disable_fab=1`.
+- It was re-encoded with ffmpeg at 720 px wide, 30 fps and CRF 23, and the idle pauses between taps were trimmed to about 2.6 s.
+- Gotcha: start the recording before the first tap. Send taps one at a time with a screenshot in between; in the first attempt, taps sent in quick succession landed before the recording had started.

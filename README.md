@@ -2,7 +2,7 @@
 
 A recruitment task built with React Native, Expo SDK 58 and TypeScript. There is no backend; all data comes from `src/data/garage.json`.
 
-**Demo video (iOS Simulator, ~45 s):** _link coming soon_ <!-- TODO: replace with the recording link -->
+**Demo video (iOS Simulator, 41 s):** [docs/demo.mp4](docs/demo.mp4). Haptics don't show up in a simulator recording; they are described below.
 
 ## Running it
 
