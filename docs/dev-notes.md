@@ -72,7 +72,6 @@ These notes are for future sessions, human or AI. They record what was built, th
 
 ## Open items / next steps
 
-- Export the AI session to `docs/ai-session.md` (last, so it covers everything).
 - Later, listed in the README: drawer scrolling on SE-size screens, an Android pass, tests, Dynamic Type, a real icon and splash.
 
 ## Session 2 (2026-12-14): design pass, branch `design-pass`
@@ -149,3 +148,10 @@ A separate agent reviewed the app against Apple HIG Motion, Material 3 motion to
 - `docs/demo.mp4`, 41 s. It was recorded with `xcrun simctl io <udid> recordVideo --codec=h264`, using a status bar override (9:41, full battery) and `?__expo_disable_fab=1`.
 - It was re-encoded with ffmpeg at 720 px wide, 30 fps and CRF 23, and the idle pauses between taps were trimmed to about 2.6 s.
 - Gotcha: start the recording before the first tap. Send taps one at a time with a screenshot in between; in the first attempt, taps sent in quick succession landed before the recording had started.
+
+## Session 6: AI session export
+
+- `docs/ai-session.md` was generated from the session's JSONL transcript in `~/.claude/projects/`. It covers my messages verbatim, Claude's visible replies and a one-line summary per tool call.
+- Raw tool output, hidden reasoning and harness metadata are left out.
+- Email, LAN IP, device ids and the home path are redacted. A grep for emails, IPs, tokens and UDIDs came back clean.
+- The transcript in `~/.claude/projects/` starts with the session and still holds everything from before each `/compact`, so one file covers the whole session.
